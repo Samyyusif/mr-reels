@@ -1,0 +1,92 @@
+{
+  "engine": 3,
+  "models": [
+    {
+      "id": "gears",
+      "title": "ليه الترس الصغير أسرع؟",
+      "version": 1,
+      "category": "ميكانيكا",
+      "tags": [
+        "gear",
+        "تروس",
+        "سرعة",
+        "عزم",
+        "نقل",
+        "حركة"
+      ],
+      "sources": [
+        {
+          "title": "KHK SS1-40",
+          "url": "https://catalog.khkgears.us/item/spur-gears/spur-gears-ss-/ss1-40",
+          "used": "كل أبعاد الترس الكبير، 40 سنة"
+        },
+        {
+          "title": "KHK KSG1-20",
+          "url": "https://khkgears.us/catalog/category/ground_spur_gears_ksg",
+          "used": "كل أبعاد الترس الصغير، 20 سنة"
+        }
+      ],
+      "timeline": false
+    },
+    {
+      "id": "piston",
+      "title": "إزاي المكبس بيلف عمود الكرنك؟",
+      "version": 1,
+      "category": "محركات",
+      "tags": [
+        "piston",
+        "crankshaft",
+        "محرك",
+        "موتور",
+        "عربية",
+        "بستم"
+      ],
+      "sources": [
+        {
+          "title": "Toyota JZ engine",
+          "url": "https://Www.wikipedia.org/wiki/2JZ-GE",
+          "used": "قطر الأسطوانة 86 مم والمشوار 86 مم"
+        },
+        {
+          "title": "مواصفات 2JZ، Speeding",
+          "url": "https://www.speeding.fi/i/guider-och-information/modellspecifik-info/toyota-2jz-bottendel.html?vat_disp=0",
+          "used": "طول الذراع 142 مم، من البنز لسطح المكبس 34 مم"
+        },
+        {
+          "title": "JE Pistons 361342",
+          "url": "https://www.jegs.com/i/je-pistons-532-361342-361342-piston-set-toyota-2jz-gte-2jz-ge-inv-dome-dish-3-396-bore-1-338-cd-0-866-pin-set-of-6",
+          "used": "قطر البنز 22 مم وطوله 57 مم"
+        }
+      ],
+      "timeline": true
+    },
+    {
+      "id": "venturi",
+      "title": "ليه المية بتسرع في الماسورة الضيقة؟",
+      "version": 1,
+      "category": "موائع",
+      "tags": [
+        "فنشوري",
+        "venturi",
+        "مية",
+        "ماسورة",
+        "ضغط",
+        "سرعة",
+        "تدفق"
+      ],
+      "sources": [
+        {
+          "title": "ISO 5167-4 أنابيب فنشوري",
+          "url": "https://www.iso.org/standard/79181.html",
+          "used": "ترتيب الأجزاء: تضييق، عنق أسطواني، توسيع"
+        },
+        {
+          "title": "دراسة تصميم أنابيب فنشوري (PMC11021958)",
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11021958/",
+          "used": "مدخل 50 مم، تضييق 21 درجة، طول العنق يساوي قطره، توسيع من 7 إلى 15 درجة"
+        }
+      ],
+      "timeline": false
+    }
+  ]
+}

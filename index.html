@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071d33">
+<title>مكتبة الهولوجرام</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Alexandria;src:url(font-ar.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Alexandria;src:url(font-la.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--deep:#071d33;--deep2:#0d2c4a;--line:#24507a;--ice:#e7f0f7;--ice2:#cfdfec;--ink:#0b2742;--ink2:#48647e;--blue:#1c62a6;--orange:#ef9f27}
+*{box-sizing:border-box}
+html{background:var(--ice)}
+body{margin:0;color:var(--ink);font:400 17px/1.65 Alexandria,system-ui,Tahoma,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+
+#stage{background:var(--deep);color:#e7f0f7;display:flex;flex-direction:column}
+#view{position:relative;height:52vh;min-height:300px;touch-action:none}
+#view canvas{position:absolute;inset:0;display:block}
+#panel{padding:4px 20px 20px}
+h1{font-size:25px;line-height:1.4;font-weight:600;margin:0;text-wrap:balance}
+#say{margin:4px 0 12px;min-height:1.65em;color:#b9d3ea;max-width:60ch}
+#prog{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:14px;color:#8fb3d3}
+#dots{display:flex;gap:5px}
+#dots i{width:26px;height:4px;background:#24507a}
+#dots i.on{background:var(--orange)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row button{min-height:58px;padding:0 24px;border:1px solid var(--line);background:var(--deep2);border-radius:6px}
+#enter{flex:1 1 240px;background:var(--orange);border-color:var(--orange);color:#3a1f02;font-weight:600}
+#enter:disabled{background:var(--deep2);border-color:var(--line);color:#8fb3d3;font-weight:400;cursor:default}
+#tl{margin-top:12px;align-items:center}
+#time{flex:1;height:58px;accent-color:var(--orange);min-width:140px}
+details{border-top:1px solid var(--line);margin-top:16px}
+details+details{margin-top:0}
+summary{cursor:pointer;min-height:52px;display:flex;align-items:center;justify-content:space-between;color:#b9d3ea}
+summary::after{content:"+";font-size:24px;font-weight:300}
+details[open] summary::after{content:"−"}
+#src{margin:0 0 14px;padding:0 18px 0 0;font-size:15px}
+#src a{color:#fff;text-underline-offset:4px}
+#src span{display:block;color:#8fb3d3}
+dl{margin:0 0 14px;display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:6px 18px;font-size:15px}
+dt{color:#fff}dd{margin:0;color:#8fb3d3}
+
+#shelf{padding:22px 20px 40px}
+h2{font-size:19px;font-weight:600;margin:0 0 12px}
+#q{width:100%;height:58px;border:2px solid var(--ink);border-radius:6px;background:#fff;padding:0 18px}
+#q::placeholder{color:var(--ink2);opacity:1;line-height:56px}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 8px}
+.chip{min-height:46px;padding:0 16px;border:0;border-radius:23px;background:var(--ice2);display:flex;align-items:center;gap:9px}
+.chip span{font-size:14px;color:var(--ink2)}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff}
+.chip[aria-pressed=true] span{color:#a9c6e0}
+.item{width:100%;display:flex;align-items:center;gap:16px;text-align:start;background:none;border:0;border-bottom:1px solid var(--ice2);padding:12px 0}
+.item img{width:88px;height:88px;object-fit:cover;background:var(--deep);border-radius:4px;flex:none}
+.item b{display:block;font-weight:500;line-height:1.5}
+.item small{font-size:14px;color:var(--ink2)}
+.item:hover b{color:var(--blue)}
+.item[aria-pressed=true]{box-shadow:inset -5px 0 0 var(--orange);padding-inline-start:18px;background:#fff}
+#none{padding:28px 0;color:var(--ink2)}
+
+@media (max-width:560px){#enter{flex-basis:100%}#prev,#next{flex:1}}
+@media (min-width:900px){
+  body{height:100vh;display:grid;grid-template-columns:minmax(380px,34%) 1fr}
+  #shelf{grid-column:1;grid-row:1;overflow:auto;padding:26px 28px 40px}
+  #stage{grid-column:2;grid-row:1;min-height:0;overflow:auto}
+  #view{flex:1 1 auto;height:auto;min-height:44vh}
+  #panel{padding:0 32px 22px}
+  h1{font-size:31px}
+}
+</style>
+</head>
+<body>
+<main id="stage">
+  <div id="view"></div>
+  <div id="panel">
+    <h1 id="title">مكتبة الهولوجرام</h1>
+    <p id="say" aria-live="polite"></p>
+    <div id="prog"><span id="dots" aria-hidden="true"></span><span id="count"></span></div>
+    <div class="row">
+      <button id="enter" disabled>جاري التحميل</button>
+      <button id="prev">السابق</button>
+      <button id="next">التالي</button>
+    </div>
+    <div class="row" id="tl" hidden><button id="play">إيقاف</button><input id="time" type="range" min="0" max="1" step="0.001" value="0" aria-label="التايملاين" dir="ltr"></div>
+    <details id="srcbox" hidden><summary>المصادر اللي اتبنى عليها</summary><ul id="src"></ul></details>
+    <details><summary>التحكم جوه النظارة</summary>
+      <dl>
+        <dt>قبل البداية</dt><dd>قرصة يمين تبدأ، وقرصة شمال تغير الفكرة</dd>
+        <dt>الخطوات</dt><dd>بعيد عن الموديل: يمين للجاية، وشمال للي قبلها</dd>
+        <dt>اختيار جزء</dt><dd>قرصة سريعة عليه، وقرصة تانية تلغي الاختيار</dd>
+        <dt>التحريك</dt><dd>اقرص على الموديل وثبت: المختار يتحرك، ولو مفيش اختيار كله يتحرك</dd>
+        <dt>التكبير واللف</dt><dd>الإيدين مع بعض</dd>
+        <dt>نقل القاعدة</dt><dd>اقرص على الحلقة المضيئة وحركها</dd>
+        <dt>تعتيم الأوضة</dt><dd>شمال في الهوا، ثبت وحرك لفوق أو تحت</dd>
+        <dt>التايملاين</dt><dd>يمين في الهوا، ثبت وحرك يمين أو شمال. قرصة سريعة تكمل</dd>
+      </dl>
+    </details>
+  </div>
+</main>
+<aside id="shelf">
+  <h2>الأفكار</h2>
+  <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث باسم الفكرة أو الموضوع" aria-label="ابحث في الأفكار">
+  <div id="chips" role="group" aria-label="التصنيفات"></div>
+  <div id="list"></div>
+  <p id="none" hidden>مفيش فكرة بالاسم ده. جرب كلمة تانية، أو اختار "الكل".</p>
+</aside>
+<script type="module" src="./engine.js"></script>
+</body>
+</html>
