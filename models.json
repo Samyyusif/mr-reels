@@ -2,6 +2,56 @@
   "engine": 3,
   "models": [
     {
+      "id": "value-stream-map",
+      "title": "ليه شغل 3 دقايق بياخد 24 يوم؟",
+      "version": 1,
+      "category": "هندسة صناعية",
+      "tags": [
+        "VSM",
+        "value stream map",
+        "lean",
+        "ليان",
+        "لين",
+        "خريطة تدفق القيمة",
+        "مخزون",
+        "انتظار",
+        "هدر",
+        "مصنع",
+        "lead time",
+        "كايزن",
+        "kanban",
+        "إنتاج"
+      ],
+      "sources": [
+        {
+          "title": "Acme Stamping، شرائح 18 لـ20 و36",
+          "url": "https://www.slideshare.net/slideshow/13-value-stream-mapping/53284064",
+          "used": "أيام المخزون، زمن كل محطة، 23.6 يوم و188 ثانية، وبعد التحسين 4.5 يوم"
+        },
+        {
+          "title": "بيانات Acme من Lean Enterprise Institute",
+          "url": "https://www.slideshare.net/slideshow/vsm-183104662/183104662",
+          "used": "الطلب اليومي، كميات المخزون، والجدول الأسبوعي لكل محطة"
+        },
+        {
+          "title": "مكبس Komatsu E2M 200",
+          "url": "https://www.machinetools.com/en/for-sale/593921-komatsu-e2m-200-straight-side-presses/spec_sheet",
+          "used": "أبعاد المكبس وشكله"
+        },
+        {
+          "title": "لحام نقطة TECNA 4640",
+          "url": "https://www.machineryhouse.com.au/print?code=k8437",
+          "used": "أبعاد ماكينة اللحام وشكلها"
+        },
+        {
+          "title": "ترابيزة Treston Concept",
+          "url": "https://merlin-industrial.com/images//pdfs/Treston-workbenches-and-accessories.pdf",
+          "used": "أبعاد ترابيزة التجميع"
+        }
+      ],
+      "timeline": false
+    },
+    {
       "id": "steam-turbine",
       "title": "ليه ريش التربينة بتكبر كل ما البخار يمشي؟",
       "version": 1,
