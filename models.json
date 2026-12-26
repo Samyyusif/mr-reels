@@ -4,7 +4,7 @@
     {
       "id": "language-model",
       "title": "إزاي السيرش بقى AI؟",
-      "version": 2,
+      "version": 3,
       "category": "ذكاء صناعي",
       "tags": [
         "ذكاء اصطناعي",
@@ -20,28 +20,30 @@
         "سياق",
         "كوبا",
         "قهوة",
-        "نموذج",
         "نموذج لغوي",
         "شات",
         "شات جي بي تي",
-        "تاريخ",
-        "وكيل",
-        "أدوات",
+        "فيكتور",
+        "امبيدنج",
         "AI",
         "ChatGPT",
         "Claude",
         "Google",
         "search",
+        "index",
         "LLM",
         "GPT",
         "PageRank",
-        "TF-IDF",
+        "vector",
         "embedding",
+        "RNN",
         "LSTM",
-        "transformer",
         "attention",
+        "transformer",
+        "language model",
+        "RLHF",
+        "hallucination",
         "RAG",
-        "reasoning",
         "agent",
         "MCP",
         "NLP"
@@ -50,52 +52,42 @@
         {
           "title": "Manning وزملاته: Introduction to Information Retrieval",
           "url": "https://nlp.stanford.edu/IR-book/html/htmledition/an-example-information-retrieval-problem-1.html",
-          "used": "القراية بالدور والفهرس"
-        },
-        {
-          "title": "Robertson: Understanding Inverse Document Frequency",
-          "url": "https://www.staff.city.ac.uk/~sbrp622/idfpapers/Robertson_idf_JDoc.pdf",
-          "used": "وزن الندرة، كارين سبارك جونز، 1972"
+          "used": "القراية بالدور والـIndex"
         },
         {
           "title": "Brin وPage: ورقة جوجل الأولى، 1998",
           "url": "https://www2.math.upenn.edu/~kazdan/210/LectureNotes/Google/Brin-Page.html",
-          "used": "الغش في الترتيب، والروابط كأصوات"
+          "used": "الغش في الترتيب، وPageRank"
         },
         {
           "title": "Mikolov وزملاته: word2vec، 2013",
           "url": "https://ar5iv.labs.arxiv.org/html/1301.3781",
-          "used": "الكلمة كانت رقم من غير شبه، وبقت مكان"
+          "used": "الكلمة كـVector، والـEmbedding"
         },
         {
           "title": "Cho وزملاته، 2014",
           "url": "https://arxiv.org/abs/1409.1259",
-          "used": "الترجمة بذاكرة مقاسها ثابت بتقع مع طول الجملة"
+          "used": "الـRNN بملخص حجمه ثابت بيقع مع طول الجملة"
         },
         {
           "title": "Attention Is All You Need، 2017",
           "url": "https://arxiv.org/pdf/1706.03762",
-          "used": "البص المباشر بدل الذاكرة، ورقم مكان الكلمة"
-        },
-        {
-          "title": "جوجل: BERT في السيرش، 2019",
-          "url": "https://blog.google/products/search/search-language-understanding-bert/",
-          "used": "دخول النماذج دي في سيرش جوجل"
+          "used": "الـAttention والـTransformer"
         },
         {
           "title": "GPT-3، 2020",
           "url": "https://arxiv.org/abs/2005.14165",
-          "used": "تخمين الكلمة الجاية بنموذج كبير"
+          "used": "توقع الكلمة الجاية بنموذج كبير"
         },
         {
           "title": "OpenAI: InstructGPT، 2022",
           "url": "https://openai.com/index/instruction-following/",
-          "used": "التعليم بأمثلة الناس، والمقارنة مع GPT-3"
+          "used": "الـRLHF"
         },
         {
           "title": "Lewis وزملاته: RAG، 2020",
           "url": "https://arxiv.org/abs/2005.11401",
-          "used": "السيرش جوه النموذج"
+          "used": "السيرش قبل الرد"
         },
         {
           "title": "ChatGPT search، أكتوبر 2024",
@@ -103,43 +95,38 @@
           "used": "دخول السيرش بالمصادر في ChatGPT"
         },
         {
-          "title": "OpenAI: Learning to reason، 2024",
-          "url": "https://openai.com/index/learning-to-reason-with-llms/",
-          "used": "التفكير قبل الرد، 74% قصاد 12%"
-        },
-        {
           "title": "MCP جوه Agentic AI Foundation، ديسمبر 2025",
           "url": "https://blog.modelcontextprotocol.io/posts/2025-12-09-mcp-joins-agentic-ai-foundation/",
-          "used": "الوصلة الموحدة للأدوات ومين ركّبها"
+          "used": "وصل النماذج بالأدوات"
         },
         {
           "title": "3Blue1Brown: But what is a GPT?",
           "url": "https://www.3blue1brown.com/lessons/gpt",
-          "used": "الكلمة كمكان، والسياق، وتحويل آخر كلمة لنسب"
+          "used": "الـEmbedding، والسياق، واحتمالات الكلمة الجاية"
         },
         {
           "title": "AraGPT2-medium، الجامعة الأمريكية في بيروت",
           "url": "https://huggingface.co/aubmindlab/aragpt2-medium",
-          "used": "خريطة الكلمات، مشوار «كوبا»، والتخمين"
+          "used": "الـ1024 رقم بتوع «موبايل»، خريطة الكلمات، مشوار «كوبا»، والاحتمالات"
         },
         {
-          "title": "ويكيبيديا العربية: روابط الصفحات",
+          "title": "ويكيبيديا العربية: لينكات الصفحات",
           "url": "https://dumps.wikimedia.org/arwiki/latest/",
-          "used": "152 مليون رابط لترتيب الصفحات"
+          "used": "152 مليون لينك لترتيب الصفحات"
         },
         {
-          "title": "كود تجارب السيرش والذاكرة والشات",
+          "title": "كود تجارب السيرش والـRNN والشات",
           "url": "https://github.com/Samyyusif/mr-reels/blob/main/models/language-model/history.py",
-          "used": "كل رقم في السيرش والترتيب والردود، على ويكيبيديا العربية وQwen2.5-1.5B وAraBERT"
+          "used": "ترتيب الصفحات، نسيان الـRNN، وردود Qwen2.5-1.5B"
         },
         {
           "title": "كود تجارب الخريطة والسياق",
           "url": "https://github.com/Samyyusif/mr-reels/blob/main/models/language-model/experiments.py",
-          "used": "أماكن الكلمات، الـ40 جملة، والتغمية"
+          "used": "أماكن الكلمات وتأثير الجملة على «كوبا»"
         }
       ],
       "timeline": false,
-      "strip": 2
+      "strip": 3
     },
     {
       "id": "neural-network",
