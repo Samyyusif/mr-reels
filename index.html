@@ -26,13 +26,14 @@ button{cursor:pointer}
 
 #hud{position:relative;z-index:1;min-height:100svh;display:grid;pointer-events:none;perspective:900px;overflow-x:clip;
   padding:max(10px,env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));
-  grid-template:"top" auto "name" auto "focus" minmax(190px,1fr) "text" auto "shelf" auto/minmax(0,1fr)}
-#hud button,#hud input,#list,#say{pointer-events:auto}
+  grid-template:"top" auto "name" auto "focus" minmax(220px,1fr) "text" auto/minmax(0,1fr)}
+#hud button,#hud input,#say{pointer-events:auto}
 #top{grid-area:top;display:flex;align-items:center;gap:4px 20px;padding:0 var(--pad)}
-#top span{margin-inline-end:auto;color:var(--dim);font-size:15px}
+#back{margin-inline-end:auto}
 #focus{grid-area:focus}
 
 /* the question: slices of light stacked in depth, tilting with the same angle as the hologram */
+h1:focus{outline:0}
 h1{grid-area:name;margin:6px var(--pad) 0;position:relative;font-weight:700;font-size:clamp(29px,8.6vw,40px);line-height:1.38;text-wrap:balance;
   transform-style:preserve-3d;transform:rotateY(calc(var(--tx)*13deg)) rotateX(calc(var(--ty)*-8deg))}
 h1 span{display:block;clip-path:inset(calc((1 - var(--rev))*112% - 12%) -20% -12% -20%)}
@@ -64,49 +65,38 @@ h1 span+span{position:absolute;inset:0;color:var(--beam);opacity:var(--o);transf
 .quiet{min-height:44px;color:var(--edge);font-size:15px;border-bottom:0;text-decoration:underline;text-decoration-color:var(--beam);text-decoration-thickness:2px;text-underline-offset:9px}
 .quiet:hover{color:#fff;text-decoration-color:var(--edge)}
 
-/* the library: one element, a row under the hologram that opens into a full grid */
-#shelf{grid-area:shelf;min-width:0;margin-top:6px}
-#bar{display:flex;align-items:center;justify-content:space-between;padding:0 var(--pad)}
-h2{font-size:15px;font-weight:400;color:var(--dim);margin:0}
-#find{display:none;padding:0 var(--pad)}
+/* the landing page: the library's name is the hologram standing on the emitter, the ideas stand under it */
+#home{position:relative;z-index:1;min-height:100svh;padding-bottom:56px}
+#hero{position:relative;height:clamp(280px,41svh,460px);perspective:900px;overflow-x:clip;display:flex;flex-direction:column;align-items:center;padding-top:max(26px,env(safe-area-inset-top));text-align:center;pointer-events:none}
+#pad{position:absolute;inset:0}
+#hero h1{align-self:center;margin:0 var(--pad);font-size:clamp(40px,min(12.4vw,11svh),104px);line-height:1.25}
+#intro{margin:8px var(--pad) 0;max-width:40ch;color:var(--light);text-wrap:balance;position:relative}
+#find{max-width:680px;margin:0 auto;padding:14px var(--pad) 0}
 #q{width:100%;height:58px;border-bottom:2px solid var(--beam);font-size:19px;background:linear-gradient(to top,rgba(55,138,221,.28),transparent 75%)}
 #q::placeholder{color:var(--dim);opacity:1}
 #q:focus{outline:0;border-color:var(--focus)}
-#chips{display:flex;flex-wrap:wrap;gap:0 22px;margin:8px 0 4px}
-.chip{min-height:46px;color:var(--dim);border-bottom:2px solid transparent}
+#chips{display:flex;gap:0 22px;margin:8px calc(var(--pad)*-1) 0;padding:0 var(--pad);overflow-x:auto;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+@media (min-width:640px){#chips{flex-wrap:wrap;justify-content:center}}
+.chip{flex:none;min-height:46px;color:var(--dim);border-bottom:2px solid transparent}
 .chip span{margin-inline-start:7px;font-size:13px}
 .chip[aria-pressed=true]{color:#fff;border-color:var(--edge)}
-#list{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:10px calc(var(--pad) - 8px) 0;scroll-padding:var(--pad)}
-#list::-webkit-scrollbar{display:none}
-.item{flex:0 0 126px;text-align:center;padding:0 4px 4px;display:flex;flex-direction:column;align-items:center}
-.holo{position:relative;width:104px;height:92px;display:block}
-.holo::before{content:"";position:absolute;inset:auto 24px 3px;height:15px;border:1.5px solid var(--beam);border-radius:50%}
-.holo::after{content:"";position:absolute;inset:26px 0 11px;background:linear-gradient(to top,rgba(55,138,221,.5),transparent);clip-path:polygon(0 0,100% 0,76% 100%,24% 100%)}
-.fig{position:absolute;z-index:1;inset:-8px 0 auto;height:104px;background-size:600% 400%;background-repeat:no-repeat;opacity:.8}
-.fig.flat{inset:-4px 6px auto;height:92px;background-size:cover;background-position:center;-webkit-mask:radial-gradient(closest-side,#000 55%,transparent);mask:radial-gradient(closest-side,#000 55%,transparent)}
-.item b{font-weight:400;font-size:13px;line-height:1.5;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:balance}
-.item small{display:none;color:var(--dim)}
-.item:hover .fig,.item[aria-pressed=true] .fig{opacity:1}
-.item:hover b,.item[aria-pressed=true] b{color:#fff}
-.item[aria-pressed=true] .holo::before{border-color:#fff;box-shadow:0 0 16px rgba(181,212,244,.75),inset 0 0 10px rgba(181,212,244,.6)}
-#none{padding:28px var(--pad);color:var(--dim);margin:0;max-width:46ch}
-
-body.open{overflow:hidden}
-.open #hud{perspective:none;overflow:visible}
-.open #view{opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
-.open #top,.open h1,.open #panel{visibility:hidden}
-.open #shelf{position:fixed;inset:0;z-index:2;margin:0;background:#000;overflow:auto;pointer-events:auto;padding:max(10px,env(safe-area-inset-top)) 0 40px}
-.open #find{display:block}
-.open #bar{min-height:52px}
-.open h2{font-size:24px;font-weight:700;color:#fff}
-.open #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:26px 10px;padding:22px var(--pad);overflow:visible}
-.open .holo{width:150px;height:132px}
-.open .holo::before{inset:auto 36px 3px;height:20px}
-.open .holo::after{inset:36px 0 14px}
-.open .fig{height:150px;inset:-14px 0 auto}
-.open .fig.flat{height:132px;inset:-6px 8px auto}
-.open .item b{font-size:15px;-webkit-line-clamp:4;color:var(--light);margin-top:4px}
-.open .item small{display:block;font-size:13px}
+#list{--s:150px;display:flex;flex-wrap:wrap;justify-content:center;gap:30px 10px;padding:26px 12px 0;max-width:1320px;margin:0 auto}
+.item{width:calc(50% - 5px);max-width:230px;text-align:center;text-decoration:none;color:inherit;display:flex;flex-direction:column;align-items:center}
+.holo{position:relative;width:var(--s);height:calc(var(--s)*.88);display:block}
+.holo::before{content:"";position:absolute;inset:auto 24% 3px;height:14%;border:1.5px solid var(--beam);border-radius:50%;transition:border-color .2s,box-shadow .2s}
+.holo::after{content:"";position:absolute;inset:27% 0 10%;background:linear-gradient(to top,rgba(55,138,221,.5),transparent);clip-path:polygon(0 0,100% 0,76% 100%,24% 100%);transition:filter .2s}
+.fig{position:absolute;z-index:1;width:var(--s);height:var(--s);top:calc(var(--s)*-.09);left:0;background-size:600% 400%;background-repeat:no-repeat;opacity:.88}
+.fig.flat{background-size:cover;background-position:center;-webkit-mask:radial-gradient(closest-side,#000 55%,transparent);mask:radial-gradient(closest-side,#000 55%,transparent)}
+.item b{font-weight:400;font-size:15px;line-height:1.55;margin:6px 6px 0;text-wrap:balance}
+.item small{color:var(--dim);font-size:13px}
+.item:hover .fig,.item:focus-visible .fig{opacity:1}
+.item:hover .holo::before,.item:active .holo::before{border-color:#fff;box-shadow:0 0 16px rgba(181,212,244,.75),inset 0 0 10px rgba(181,212,244,.6)}
+.item:hover .holo::after{filter:brightness(1.5)}
+.fly{position:fixed;margin:0;z-index:3;pointer-events:none;top:0;left:0}
+#none{padding:28px var(--pad);color:var(--dim);margin:0 auto;max-width:46ch;text-align:center}
+.home #hud,body:not(.home) #home{display:none}
+.home #view{bottom:auto;height:100svh}
 
 dialog{border:0;padding:0;margin:auto auto 0;width:min(640px,100%);max-width:none;max-height:86svh;overflow:auto;color:var(--light);border-bottom:3px solid var(--edge);
   background:linear-gradient(to top,#134272,#071a2e 34%,#000 72%)}
@@ -125,37 +115,43 @@ dd{margin:0;color:var(--edge);font-size:15px}
 
 @media (min-width:800px) and (min-height:560px){
   :root{--pad:clamp(28px,3.4vw,56px)}
-  #hud{grid-template:"top top" auto "name focus" minmax(min-content,1.1fr) "text focus" auto ". focus" minmax(0,.35fr) "shelf shelf" auto/minmax(360px,39%) minmax(0,1fr);padding-top:16px;padding-bottom:14px}
+  #hud{grid-template:"top top" auto "name focus" minmax(min-content,1.1fr) "text focus" auto ". focus" minmax(0,.7fr)/minmax(360px,39%) minmax(0,1fr);padding-top:16px;padding-bottom:14px}
   h1{align-self:end;font-size:clamp(28px,min(4.3vw,6.4vh),68px);line-height:1.3;margin-bottom:14px}
   #say{font-size:clamp(18px,1.5vw,22px);min-height:0;margin-bottom:6px}
   #prev,#next{flex:0 1 150px}
   #enter{flex:0 1 312px}
-  #list{justify-content:safe center;gap:14px}
-  .item{flex-basis:168px}
-  .item b{font-size:14px}
-  .open #list{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));justify-content:initial}
-  #find{max-width:820px}
+  #list{--s:190px;gap:44px 26px;padding-top:34px}
+  .item b{font-size:16px}
+  #intro{font-size:18px}
   dialog{margin:auto}
 }
 @media (min-width:800px) and (min-height:560px) and (max-height:760px){#panel .row{flex-wrap:nowrap}#hud{grid-template-columns:minmax(404px,41%) minmax(0,1fr)}h1{font-size:clamp(28px,5.4vh,40px);margin-bottom:6px}#enter{flex:1 1 auto;min-height:52px;padding:0 10px;white-space:nowrap}#enter~.lit{flex:0 0 82px;padding:0}}
-/* landscape phones: no room for the row, the library stays one tap away */
+/* landscape phones: text beside the hologram */
 @media (max-height:559px) and (min-width:560px){
-  #hud{min-height:100svh;grid-template:"top top" auto "name focus" auto "text focus" 1fr "shelf shelf" auto/minmax(280px,44%) minmax(0,1fr)}
+  #hud{min-height:100svh;grid-template:"top top" auto "name focus" auto "text focus" 1fr/minmax(280px,44%) minmax(0,1fr)}
   h1{font-size:26px}
-  body:not(.open) #list{display:none}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}h1,#panel{transform:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}h1,#hero h1,#panel{transform:none}}
 </style>
 </head>
 <body>
 <div id="view"></div>
-<main id="hud">
+<main id="home" hidden>
+  <div id="hero"><div id="pad"></div><h1 id="brand" tabindex="-1">مكتبة الهولوجرام</h1><p id="intro">اختار سؤال، وشوف إجابته مجسم بيشتغل قدامك.</p></div>
+  <div id="find">
+    <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث باسم الفكرة أو الموضوع" aria-label="ابحث في الأفكار">
+    <div id="chips" role="group" aria-label="التصنيفات"></div>
+  </div>
+  <nav id="list" aria-label="الأفكار"></nav>
+  <p id="none" hidden>مفيش فكرة بالاسم ده. جرب كلمة تانية، أو اختار "الكل".</p>
+</main>
+<main id="hud" hidden>
   <div id="top">
-    <span>مكتبة الهولوجرام</span>
+    <button class="quiet" id="back">رجوع للمكتبة</button>
     <button class="quiet" id="srcbox" hidden>المصادر</button>
     <button class="quiet" id="helpbtn">النظارة</button>
   </div>
-  <h1 id="title">مكتبة الهولوجرام</h1>
+  <h1 id="title" tabindex="-1"></h1>
   <div id="focus"></div>
   <div id="panel">
     <p id="say" aria-live="polite"></p>
@@ -167,15 +163,6 @@ dd{margin:0;color:var(--edge);font-size:15px}
       <button class="lit" id="next">التالي</button>
     </div>
   </div>
-  <section id="shelf" aria-labelledby="shelfname">
-    <div id="bar"><h2 id="shelfname">الأفكار</h2><button class="quiet" id="openshelf" aria-expanded="false">بحث وتصنيفات</button></div>
-    <div id="find">
-      <input id="q" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث باسم الفكرة أو الموضوع" aria-label="ابحث في الأفكار">
-      <div id="chips" role="group" aria-label="التصنيفات"></div>
-    </div>
-    <div id="list"></div>
-    <p id="none" hidden>مفيش فكرة بالاسم ده. جرب كلمة تانية، أو اختار "الكل".</p>
-  </section>
 </main>
 <dialog id="srcdlg" aria-labelledby="srch"><div class="in"><header><h2 id="srch">المصادر</h2><button class="quiet" data-close>إغلاق</button></header><ul id="src"></ul></div></dialog>
 <dialog id="helpdlg" aria-labelledby="helph"><div class="in"><header><h2 id="helph">التحكم جوه النظارة</h2><button class="quiet" data-close>إغلاق</button></header>
@@ -190,6 +177,6 @@ dd{margin:0;color:var(--edge);font-size:15px}
     <dt>تعتيم الأوضة</dt><dd>شمال في الهوا، ثبت وحرك لفوق أو تحت</dd>
     <dt>التايملاين</dt><dd>يمين في الهوا، ثبت وحرك يمين أو شمال. قرصة سريعة تكمل</dd>
   </dl></div></dialog>
-<script type="module" src="./engine.js?v=4"></script>
+<script type="module" src="./engine.js?v=5"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 4;
+export const ENGINE_VERSION = 5;
 const V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -22,22 +22,24 @@ scene.background = DESK_BG;
 const camera = new THREE.PerspectiveCamera(45, 1, 0.03, 60);
 const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.enablePan = false; orbit.minDistance = 0.3; orbit.maxDistance = 6; orbit.maxPolarAngle = 1.62; orbit.enableDamping = !TEST;
-// The canvas fills the page. The hologram is framed inside #focus, the empty area the layout leaves for it.
+// The canvas fills the page. The hologram is framed inside #focus on a model's page, and the bare emitter inside #pad on the landing page.
+const atHome = () => document.body.classList.contains('home'), slot = () => $(atHome() ? 'pad' : 'focus');
 function frameDesktop() {
   if (renderer.xr.isPresenting) return;
-  const W = view.clientWidth || 1, H = view.clientHeight || 1, r = $('focus').getBoundingClientRect(), fw = Math.max(120, r.width), fh = Math.max(120, r.height);
+  const W = view.clientWidth || 1, H = view.clientHeight || 1, r = slot().getBoundingClientRect(), fw = Math.max(120, r.width), fh = Math.max(120, r.height);
   floorY = r.bottom + scrollY; camera.fov = 45; camera.zoom = 1; camera.aspect = W / H; camera.setViewOffset(W, H, W / 2 - (r.left + r.width / 2), H / 2 - (r.top + scrollY + r.height / 2), W, H);
-  const h = (current?.height || 0.35) + 0.1, w = Math.max(0.36, (current?.width || 0.3) * 1.3), d = Math.max(h * H / fh, w * H / fw) / (2 * Math.tan(Math.PI / 8)) * 1.08;
+  const home = atHome(), h = home ? 0.42 : (current?.height || 0.35) + 0.1, w = home ? 0.3 : Math.max(0.36, (current?.width || 0.3) * 1.3), d = Math.max(h * H / fh, w * H / fw) / (2 * Math.tan(Math.PI / 8)) * 1.08;
   orbit.target.set(0, 0.86 + h / 2, 0); camera.position.set(0.16, 0.36, 1).normalize().multiplyScalar(d).add(orbit.target); orbit.update();
 }
 let seen = '', floorY = 0;
 function resize() {
   if (renderer.xr.isPresenting) return;
-  const w = view.clientWidth || 1, h = view.clientHeight || 1, r = $('focus').getBoundingClientRect(), key = [w, h, r.width, r.height, r.left, r.top + scrollY].map(Math.round).join();
-  if (key === seen || document.body.classList.contains('open')) return; seen = key;
+  const w = view.clientWidth || 1, h = view.clientHeight || 1, r = slot().getBoundingClientRect(), key = [atHome(), w, h, r.width, r.height, r.left, r.top + scrollY].map(Number).map(Math.round).join();
+  if (key === seen || !r.width) return; seen = key;
   if (renderer.domElement.clientWidth !== w || renderer.domElement.clientHeight !== h) renderer.setSize(w, h); frameDesktop();
 }
 new ResizeObserver(() => resize()).observe($('focus'));
+new ResizeObserver(() => resize()).observe($('pad'));
 addEventListener('resize', resize);
 
 /* ---------- shared look ---------- */
@@ -165,7 +167,7 @@ function beep(f = 660, f2 = 990, d = 0.12, v = 0.05) {
 }
 
 /* ---------- model loading ---------- */
-var current = null; let library = [], loadToken = 0, selected = null;
+var current = null; let library = [], failed = false, loadToken = 0, selected = null;
 class Part {
   constructor(name, object) {
     this.name = name; this.object = object; this.mats = partMaterials(); this.offset = new V3(); this.rot = new Q(); this.held = false; this.moved = false;
@@ -221,9 +223,8 @@ function clearModel() {
   selected = null; free.position.set(0, 0, 0); free.quaternion.identity(); free.scale.setScalar(1); modelRoot.clear(); for (const l of [...overlay.children]) l.free?.(); overlay.clear(); current = null;
 }
 async function loadModel(id) {
-  const token = ++loadToken, entry = library.find(m => m.id === id) || library[0];
-  if (!entry) { setTitle('المكتبة فاضية'); return; }
-  $('say').textContent = ''; document.querySelectorAll('#list button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === entry.id)); drawSources(entry);
+  const token = ++loadToken, entry = library.find(m => m.id === id); if (!entry) return; failed = false;
+  $('say').textContent = ''; setTitle('title', entry.title); document.title = entry.title; drawSources(entry);
   try {
     const url = new URL(`./models/${entry.id}/scene.js?v=${entry.version || 1}`, location.href), def = (await import(url.href)).default;
     if (token !== loadToken) return; clearModel();
@@ -234,9 +235,9 @@ async function loadModel(id) {
     for (const p of Object.values(ctx.parts)) { p.local = boxIn(p.object, p.pivot); if (!p.object.userData.ignoreSize) box.union(boxIn(p.object, modelRoot)); }
     const size = box.getSize(new V3()), k = (def.size || 0.3) / Math.max(size.x, size.y, size.z), c = box.getCenter(new V3());
     modelRoot.scale.setScalar(k); modelRoot.position.set(-c.x * k, 0.05 - box.min.y * k, -c.z * k);
-    current = { def, ctx, entry, height: 0.05 + size.y * k, width: size.x * k }; frameDesktop(); nameTag.setText(def.title); setTitle(def.title); if (!renderer.xr.isPresenting) cut = 0;
+    current = { def, ctx, entry, height: 0.05 + size.y * k, width: size.x * k }; frameDesktop(); nameTag.setText(def.title); setTitle('title', def.title); if (!renderer.xr.isPresenting) cut = 0;
     history.replaceState(null, '', location.pathname + location.search + '#' + entry.id); goto(renderer.xr.isPresenting ? -1 : 0, true);
-  } catch (e) { console.error('MODEL_ERROR ' + entry.id + ': ' + (e.stack || e)); $('say').textContent = 'الفكرة دي فيها خطأ وماتحملتش.'; }
+  } catch (e) { console.error('MODEL_ERROR ' + entry.id + ': ' + (e.stack || e)); failed = true; $('say').textContent = 'الفكرة دي فيها خطأ وماتحملتش. ارجع للمكتبة واختار غيرها.'; }
 }
 function boxIn(obj, frame) {
   frame.updateWorldMatrix(true, true); const inv = frame.matrixWorld.clone().invert(), out = new THREE.Box3(), b = new THREE.Box3(), m = new M4();
@@ -276,25 +277,41 @@ function drawList() {
   const words = norm($('q').value).split(/\s+/).filter(Boolean); $('list').replaceChildren();
   shown = library.filter(m => (!category || m.category === category) && words.every(w => norm([m.title, m.category, m.id, ...(m.tags || [])].join(' ')).includes(w)));
   for (const m of shown) {
-    const b = el('button', 'item'), h = el('span', 'holo'), f = el('i', 'fig'), live = m.strip && m.strip === (m.version || 1);
+    const b = el('a', 'item'), h = el('span', 'holo'), f = el('i', 'fig'), live = m.strip && m.strip === (m.version || 1); b.href = '#' + m.id;
     if (!live) f.classList.add('flat'); f.dataset.src = `./models/${m.id}/${live ? 'strip.webp' : 'thumb.jpg'}?v=${m.version || 1}`; h.append(f); lazy.observe(f);
-    b.append(h, el('b', '', m.title), el('small', '', m.category + (m.timeline ? '، بتايملاين' : ''))); b.dataset.id = m.id; b.setAttribute('aria-pressed', current?.entry.id === m.id); b.onclick = () => { openShelf(false); loadModel(m.id); }; $('list').append(b);
+    b.append(h, el('b', '', m.title), el('small', '', m.category + (m.timeline ? '، بتايملاين' : ''))); b.onclick = e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) lift(f); }; $('list').append(b);
   }
-  $('none').hidden = shown.length > 0; $('shelfname').textContent = document.body.classList.contains('open') || !(category || words.length) ? 'الأفكار' : 'الأفكار: ' + (category || $('q').value.trim()); turned = '';
+  $('none').hidden = shown.length > 0; turned = '';
 }
 const lazy = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { lazy.unobserve(e.target); e.target.style.backgroundImage = `url("${e.target.dataset.src}")`; } }, { rootMargin: '200px' });
-function openShelf(on) {
-  if (on === document.body.classList.contains('open')) return; document.body.classList.toggle('open', on); $('openshelf').textContent = on ? 'إغلاق' : 'بحث وتصنيفات'; $('openshelf').setAttribute('aria-expanded', on);
-  if (on) { $('shelf').scrollTop = 0; if (matchMedia('(hover:hover)').matches) $('q').focus(); } else resize(); drawList();
+/* two pages, one address each: no hash is the library, #id is a model */
+let homeScroll = 0, homeT = 0, fromHome = false, flying = null; history.scrollRestoration = 'manual';
+function route() {
+  const id = decodeURIComponent(location.hash.slice(1)), entry = library.find(m => m.id === id), was = atHome(), last = current?.entry.id;
+  if (entry) {
+    if (was) { homeScroll = scrollY; fromHome = !$('home').hidden; } document.body.classList.remove('home'); $('home').hidden = true; $('hud').hidden = false; orbit.enabled = true; seen = '';
+    if (entry.id !== last) { shut(); $('dots').replaceChildren(); $('count').textContent = ''; $('tl').hidden = true; } scrollTo(0, 0); resize(); land(); $('title').focus({ preventScroll: true }); return entry.id === last ? null : loadModel(entry.id);
+  }
+  loadToken++; shut(); document.body.classList.add('home'); $('hud').hidden = true; $('home').hidden = false; orbit.enabled = false; document.title = 'مكتبة الهولوجرام'; seen = ''; turned = ''; homeT = 0; resize(); if (!renderer.xr.isPresenting) draw(); scrollTo(0, homeScroll);
+  if (last) document.querySelector(`#list a[href="#${last}"]`)?.focus({ preventScroll: true });
 }
-$('openshelf').onclick = () => openShelf(!document.body.classList.contains('open'));
-addEventListener('keydown', e => { if (e.key === 'Escape') openShelf(false); });
+function shut() { clearModel(); labels = []; cut = 0; nameTag.visible = timeRing.visible = false; }
+addEventListener('hashchange', route);
+const goHome = () => { if (fromHome) { fromHome = false; history.back(); } else location.hash = ''; };
+$('back').onclick = goHome;
+// The small hologram leaves its base and flies to the big emitter, where the real one is built.
+function lift(f) { if (calm) return; const r = f.getBoundingClientRect(); flying = f.cloneNode(); flying.classList.add('fly'); flying.style.width = flying.style.height = r.width + 'px'; flying.r = r; document.body.append(flying); flying.style.transform = `translate(${r.left}px,${r.top}px)`; }
+function land() {
+  const f = flying; flying = null; if (!f) return; const a = f.r, b = $('focus').getBoundingClientRect(), k = Math.min(b.width, b.height) * 0.8 / a.width, x = b.left + b.width / 2 - a.width / 2, y = b.top + b.height * 0.5 - a.height / 2;
+  f.animate([{ transform: f.style.transform, opacity: 1 }, { opacity: 0.9, offset: 0.6 }, { transform: `translate(${x}px,${y}px) scale(${k})`, opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.3,.7,.2,1)' }).finished.finally(() => f.remove());
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && !atHome() && !document.querySelector('dialog[open]')) goHome(); });
 for (const [b, d] of [['srcbox', 'srcdlg'], ['helpbtn', 'helpdlg']]) { $(b).onclick = () => $(d).showModal(); $(d).onclick = e => { if (e.target === $(d) || 'close' in e.target.dataset) $(d).close(); }; }
 
 /* ---------- page look: depth, viewing angle, glow ---------- */
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SLICES = 9, VIEWS = 24, ARC = 1.75;
-function setTitle(t) {
-  const h = $('title'); h.replaceChildren(el('span', '', t)); for (let i = 1; i <= SLICES; i++) { const x = el('span', '', t); x.ariaHidden = 'true'; x.style.setProperty('--z', (-i * 0.066).toFixed(3) + 'em'); x.style.setProperty('--o', (0.62 * (1 - i / (SLICES + 1))).toFixed(2)); h.append(x); }
+function setTitle(id, t) {
+  const h = $(id); h.replaceChildren(el('span', '', t)); for (let i = 1; i <= SLICES; i++) { const x = el('span', '', t); x.ariaHidden = 'true'; x.style.setProperty('--z', (-i * 0.066).toFixed(3) + 'em'); x.style.setProperty('--o', (0.62 * (1 - i / (SLICES + 1))).toFixed(2)); h.append(x); }
 }
 // Where the viewer stands, -1..1: pointer, phone tilt, or a slow sway when nothing moves.
 const eye = { x: 0, y: 0, tx: 0, ty: 0, last: -9 }; let turned = '', tilt0 = null, clockP = 0;
@@ -302,11 +319,12 @@ addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; ey
 addEventListener('deviceorientation', e => { if (e.gamma == null) return; tilt0 ??= [e.gamma, e.beta]; tilt0[0] += (e.gamma - tilt0[0]) * 0.004; tilt0[1] += (e.beta - tilt0[1]) * 0.004; const k = v => Math.max(-1, Math.min(1, v / 22)); eye.tx = k(e.gamma - tilt0[0]); eye.ty = k(e.beta - tilt0[1]); if (Math.abs(eye.tx) + Math.abs(eye.ty) > 0.08) eye.last = clockP; });
 function look(dt) {
   clockP += dt; const idle = clockP - eye.last > 4, e = 1 - Math.exp(-dt * (idle ? 1.2 : 5)); eye.x += ((calm ? 0 : idle ? Math.sin(clockP * 0.45) * 0.55 : eye.tx) - eye.x) * e; eye.y += ((calm || idle ? 0 : eye.ty) - eye.y) * e;
-  const open = document.body.classList.contains('open'), az = Math.max(-1, Math.min(1, (orbit.getAzimuthalAngle() - 0.159) * 0.7)), root = document.documentElement.style, x = Math.max(-1.4, Math.min(1.4, eye.x + az));
-  if (!open) { root.setProperty('--tx', x.toFixed(3)); root.setProperty('--ty', eye.y.toFixed(3)); root.setProperty('--rev', calm || !current ? 1 : Math.min(1, Math.max(0, cut / (current.height * 0.8))).toFixed(3)); }
+  const home = atHome(), az = home ? 0 : Math.max(-1, Math.min(1, (orbit.getAzimuthalAngle() - 0.159) * 0.7)), root = document.documentElement.style, x = Math.max(-1.4, Math.min(1.4, eye.x + az)); homeT += dt;
+  if (home) beamMat.uniforms.uOn.value += (1.5 - beamMat.uniforms.uOn.value) * e;
+  root.setProperty('--tx', x.toFixed(3)); root.setProperty('--ty', eye.y.toFixed(3)); root.setProperty('--rev', calm || failed ? 1 : Math.min(1, Math.max(0, home ? homeT / 0.9 : current ? cut / (current.height * 0.8) : 0)).toFixed(3));
   plateMat.uniforms.uPulse.value += dt * 0.75;
   // Each small hologram holds 24 recorded views; the one shown is the one seen from where the viewer stands.
-  const key = [eye.x.toFixed(2), $('list').scrollLeft | 0, $('shelf').scrollTop | 0, innerWidth, shown.length].join(); if (key === turned) return; turned = key;
+  const key = [eye.x.toFixed(2), scrollY | 0, innerWidth, shown.length, category].join(); if (key === turned) return; turned = key;
   const at = []; for (const f of document.querySelectorAll('.fig:not(.flat)')) { const r = f.getBoundingClientRect(); if (r.right > -50 && r.left < innerWidth + 50) at.push([f, (r.left + r.width / 2) / innerWidth - 0.5]); }
   for (const [f, p] of at) { const a = 0.22 + eye.x * 0.45 - p * 0.8, i = Math.round(Math.max(0, Math.min(1, a / ARC + 0.5)) * (VIEWS - 1)); if (f.v !== i) { f.v = i; f.style.backgroundPosition = `${(i % 6) * 20}% ${Math.floor(i / 6) * 100 / 3}%`; } }
 }
@@ -465,7 +483,7 @@ let lastT = 0;
 function loop(t, frame) {
   const dt = lastT ? (t - lastT) / 1000 : 0.016; lastT = t; if (frame && needPlace) place(frame);
   if (renderer.xr.isPresenting) { dome.position.copy(renderer.xr.getCamera().position); update(dt); renderer.render(scene, camera); return; }
-  look(Math.min(dt, 0.1)); if (dt < 0.5) pace(dt); if (document.body.classList.contains('open')) return; orbit.update(); update(dt); draw();
+  look(Math.min(dt, 0.1)); if (dt < 0.5) pace(dt); if (atHome() && scrollY > $('hero').offsetHeight) return; orbit.update(); update(dt); draw();
 }
 
 /* ---------- start ---------- */
@@ -473,19 +491,19 @@ $('time').oninput = e => { if (!current?.def.timeline) return; current.ctx.playi
 $('play').onclick = () => { if (!current) return; const c = current.ctx; c.playing = !c.playing; $('time').blur(); $('play').textContent = c.playing ? 'إيقاف' : 'تشغيل'; };
 $('next').onclick = () => pageStep(1); $('prev').onclick = () => pageStep(-1);
 $('enter').onclick = () => enter().catch(e => { console.error('XR_ERROR ' + e); $('say').textContent = 'النظارة رفضت فتح الـ Mixed Reality. اسمح للموقع بالصلاحيات وجرب تاني.'; });
-addEventListener('keydown', e => { if (/^(BUTTON|INPUT|A)$/.test(e.target.tagName) || document.querySelector('dialog[open]') || document.body.classList.contains('open')) return; if (e.key === 'ArrowLeft' || e.key === ' ') pageStep(1); if (e.key === 'ArrowRight') pageStep(-1); });
+addEventListener('keydown', e => { if (/^(BUTTON|INPUT|A)$/.test(e.target.tagName) || document.querySelector('dialog[open]') || atHome()) return; if (e.key === 'ArrowLeft' || e.key === ' ') pageStep(1); if (e.key === 'ArrowRight') pageStep(-1); });
 resize();
 if (!TEST) renderer.setAnimationLoop(loop);
 library = (await (await fetch('./models.json?t=' + Date.now(), { cache: 'no-store' })).json()).models;
 await Promise.all([document.fonts.load('600 40px Alexandria', 'ليه'), document.fonts.load('600 40px Alexandria', '12')]).catch(() => {});
-drawChips(); drawList(); $('q').oninput = drawList;
-await loadModel(decodeURIComponent(location.hash.slice(1)));
+setTitle('brand', 'مكتبة الهولوجرام'); if (!library.length) $('none').textContent = 'المكتبة لسه فاضية.'; drawChips(); drawList(); $('q').oninput = drawList;
+await route();
 const ok = await navigator.xr?.isSessionSupported('immersive-ar').catch(() => false);
 $('enter').disabled = $('enter').hidden = !ok || !library.length; $('noxr').hidden = ok; resize();
 window.__mr = {
   goto, next, prev, loadModel, enter, stage, free, seek, get selected() { return selected; }, inputs, dimMat, renderer, startLoop: () => renderer.setAnimationLoop(loop),
   get current() { return current; }, get library() { return library; }, get shown() { return shown.map(m => m.id); }, get cut() { return cut; },
-  strip, look, draw, eye, openShelf,
+  strip, look, draw, eye, route,
   frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) { look(1 / 30); update(1 / 30); } orbit.update(); return draw(); },
 };
 window.__ready = true;
