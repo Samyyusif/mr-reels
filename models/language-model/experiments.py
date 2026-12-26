@@ -9,7 +9,7 @@ ids = lambda s: T(' ' + s, return_tensors='pt').input_ids; word = lambda i: T.de
 print('نفس الجدول في الدخول والخروج:', torch.equal(M.lm_head.weight, W), '| حجم القاموس', W.shape)
 
 # 1) القاموس: رقم الكلمة مالوش علاقة بمعناها، ومكانها ليه
-KINDS = dict(cups='كوب كأس فنجان زجاجة أكواب', drinks='الماء الشاي القهوة اللبن العصير الحليب', lands='كوبا فنزويلا المكسيك البرازيل بوليفيا كندا فرنسا روسيا مصر الصين', animals='كلب قط أسد حصان بقرة نمر', colors='أحمر أصفر أخضر أزرق أبيض أسود', body='يد عين رأس أذن أنف ذراع', cars='سيارة طائرة قطار دراجة حافلة', nums='ثلاثة أربعة خمسة ستة')
+KINDS = dict(cups='كوب كأس فنجان زجاجة أكواب', drinks='الماء الشاي القهوة اللبن العصير الحليب', lands='كوبا فنزويلا المكسيك البرازيل بوليفيا كندا فرنسا روسيا مصر الصين', animals='كلب قط أسد حصان بقرة نمر', colors='أحمر أصفر أخضر أزرق أبيض أسود', body='يد عين رأس أذن أنف ذراع', cars='سيارة طائرة قطار دراجة حافلة', phones='موبايل هاتف جوال حاسوب')
 words = [(w, int(ids(w)[0, 0]), k) for k, l in enumerate(KINDS.values()) for w in l.split()]; assert all(ids(w).shape[1] == 1 for w, _, _ in words)
 names = [w for w, _, _ in words]; at = names.index; num = np.array([n for _, n, _ in words]); g = np.array([k for _, _, k in words]); X = W[num].numpy() - W.numpy().mean(0); X /= np.linalg.norm(X, axis=1, keepdims=True); S = X @ X.T; np.fill_diagonal(S, -1)
 gap = abs(num[:, None] - num[None]); np.fill_diagonal(gap, 10**9); print(f'أقرب جار من نفس النوع: بالرقم {(g[gap.argmin(1)] == g).sum()} من {len(g)}، وبالمكان {(g[S.argmax(1)] == g).sum()} من {len(g)}')
