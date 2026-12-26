@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 10;
+export const ENGINE_VERSION = 11;
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -179,7 +179,7 @@ function soundBus(a) {
   const out = a.createGain(), dry = a.createGain(), wet = a.createGain(), room = a.createConvolver(), lim = a.createDynamicsCompressor(), n = Math.floor(a.sampleRate * 0.5), ir = a.createBuffer(2, n, a.sampleRate), noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
   for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2) * (i < 90 ? i / 90 : 1); }
   const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  room.buffer = ir; lim.threshold.value = -14; lim.ratio.value = 6; wet.gain.value = 0.3; out.connect(dry).connect(lim); out.connect(room).connect(wet).connect(lim); lim.connect(a.destination); return { a, out, noise };
+  room.buffer = ir; lim.threshold.value = -14; lim.ratio.value = 6; wet.gain.value = 0.3; out.connect(dry).connect(lim); out.connect(room).connect(wet).connect(lim); lim.connect(a.destination); return { a, out, noise, lim };
 }
 const env = (g, t, v, up, down) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + up); g.gain.exponentialRampToValueAtTime(0.0001, t + up + down); };
 // air: noise through a resonant band that slides; tick: a relay click; hum: two detuned saws behind a sliding low-pass; thump: the low pulse; data: a burst of very short pulses
@@ -202,6 +202,27 @@ const CUES = {
   show: (b, t) => { S.air(b, t, 900, 5200, 0.26, 0.17, 3); S.data(b, t + 0.16, 3, 0.03, 3300); },
   hide: (b, t) => { S.air(b, t, 4600, 700, 0.22, 0.17, 3); S.tick(b, t + 0.19, 0.12, 1500); },
 };
+/* the room tone: a quiet machine that runs while the headset is on. It stays out of the band where speech lives (about 400 Hz to 4 kHz),
+   so a voice over it stays clear. Low hum with slow beating, thin moving air above the voice, and now and then a far signal. */
+let bedOn = true, bed = null, nextSignal = 0; try { bedOn = localStorage.getItem('bed') !== '0'; } catch {}
+const BED = 0.5;
+function makeBed(b, t) {
+  const a = b.a, g = a.createGain(), stop = [], run = n => { n.start(t); stop.push(n); return n; }; g.gain.value = 0.0001; g.connect(b.lim);
+  const lfo = (rate, depth, to) => { const o = a.createOscillator(), k = a.createGain(); o.frequency.value = rate; k.gain.value = depth; o.connect(k).connect(to); run(o); };
+  const low = a.createBiquadFilter(), body = a.createGain(); low.type = 'lowpass'; low.frequency.value = 270; low.Q.value = 3; body.gain.value = 0.075; low.connect(body).connect(g); lfo(0.07, 70, low.frequency); lfo(0.11, 0.018, body.gain);
+  for (const [f, v] of [[55, 0.4], [55.35, 0.4], [110.4, 0.7], [110.9, 0.6], [165.2, 0.6], [220.7, 0.35]]) { const o = a.createOscillator(), k = a.createGain(); o.type = 'sawtooth'; o.frequency.value = f; k.gain.value = v; o.connect(k).connect(low); run(o); }
+  for (const [f, side, rate] of [[6200, -0.7, 0.053], [8400, 0.7, 0.037]]) { const n = a.createBufferSource(), p = a.createBiquadFilter(), k = a.createGain(), w = a.createStereoPanner(); n.buffer = b.noise; n.loop = true; p.type = 'bandpass'; p.frequency.value = f; p.Q.value = 5; k.gain.value = 0.085; w.pan.value = side; n.connect(p).connect(k).connect(w).connect(g); lfo(rate, 900, p.frequency); lfo(rate * 1.7, 0.045, k.gain); run(n); }
+  return { g, end(at) { for (const n of stop) n.stop(at); } };
+}
+/** A far signal, soft and to one side: a short run of pulses, or a slow breath of air. */
+function signal(b, t) { const w = b.a.createStereoPanner(), far = { a: b.a, noise: b.noise, out: w }; w.pan.value = Math.random() * 1.6 - 0.8; w.connect(b.out); Math.random() < 0.6 ? S.data(far, t, 3 + Math.floor(Math.random() * 5), 0.017, 4300 + Math.random() * 2200) : S.air(far, t, 4800, 8800, 1.6, 0.034, 4); setTimeout(() => w.disconnect(), 4000); }
+function tone(on) {
+  if (!audio || !bus) return; const t = audio.currentTime;
+  if (on && !bed) { bed = makeBed(bus, t); bed.g.gain.exponentialRampToValueAtTime(BED, t + 2.5); nextSignal = t + 5; }
+  else if (!on && bed) { bed.g.gain.cancelScheduledValues(t); bed.g.gain.setTargetAtTime(0, t, 0.25); bed.end(t + 1.5); bed = null; }
+}
+function setBed(on) { bedOn = on; try { localStorage.setItem('bed', on ? '1' : '0'); } catch {} tone(on); }
+function runBed() { if (!bed || audio.currentTime < nextSignal) return; signal(bus, audio.currentTime + 0.02); nextSignal = audio.currentTime + 5 + Math.random() * 8; }
 function cue(name) { if (audio && bus) CUES[name](bus, audio.currentTime + 0.005); }
 
 /* ---------- model loading ---------- */
@@ -647,13 +668,15 @@ function litButton(q, x, y, w, h, text, act, rgb = '55,138,221') {
   g.fillStyle = `rgb(${rgb})`; g.fillRect(x + 14, y + h - 5, w - 28, 5); let z = 41; do pen(g, --z, '#fff', 600); while (g.measureText(text).width > w - 44 && z > 26); g.textAlign = 'center'; g.fillText(text, x + w / 2, y + h / 2); q.buttons.push({ x, y, w, h, act });
 }
 function wrap(g, text, max) { const out = ['']; for (const w of text.split(' ')) { const t = out.at(-1) ? out.at(-1) + ' ' + w : w; if (g.measureText(t).width > max && out.at(-1)) out.push(w); else out[out.length - 1] = t; } return out; }
+const FOOTER = 118 + 20 + 94 + 16 + 94 + 40;
 function footer(q, y, open) {
-  const w = (PX - 80 - 40) / 3; litButton(q, 40, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
-  litButton(q, 40 + (w + 20) * 2, y, w, 108, 'رجوع للموقع', leave); litButton(q, 60 + w, y, w, 108, glove ? 'إيدي عادية' : 'إيدي هولوجرام', () => setGlove(!glove)); litButton(q, 40, y, w, 108, 'إخفاء اللوحة', () => showBoard(false)); q.redraw();
+  const w = PX / 2 - 50, L = 40, Rr = PX / 2 + 10; litButton(q, L, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
+  litButton(q, Rr, y, w, 94, bedOn ? 'اقفل صوت الخلفية' : 'شغّل صوت الخلفية', () => setBed(!bedOn)); litButton(q, L, y, w, 94, glove ? 'إيدي عادية' : 'إيدي هولوجرام', () => setGlove(!glove)); y += 110;
+  litButton(q, Rr, y, w, 94, 'رجوع للموقع', leave); litButton(q, L, y, w, 94, 'إخفاء اللوحة', () => showBoard(false)); q.redraw();
 }
 function drawBoard() {
-  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name, glove].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
-  const n = def.steps.length, ROW = 106, TOP = 104, H = TOP + n * ROW + 24 + 118 + 20 + 108 + 40;
+  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name, glove, bedOn].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
+  const n = def.steps.length, ROW = 106, TOP = 104, H = TOP + n * ROW + 24 + FOOTER;
   if (!main || main.H !== H) { main?.free(); main = sheet(PX, H, true); }
   const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 38, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار مرحلة عشان تبدأ' : 'المراحل', PX - 40, 58);
   def.steps.forEach((s, i) => {
@@ -665,7 +688,7 @@ function drawBoard() {
 }
 // Models that explain their parts have many steps: a grid of short names, then the text of the part in hand.
 function drawInfoBoard(info, open) {
-  const { def, ctx } = current, n = def.steps.length, COLS = 4, CW = (PX - 48) / COLS, CH = 80, TOP = 92, rows = Math.ceil(n / COLS), CARD = TOP + rows * CH + 14, H = CARD + 500 + 118 + 20 + 108 + 40;
+  const { def, ctx } = current, n = def.steps.length, COLS = 4, CW = (PX - 48) / COLS, CH = 80, TOP = 92, rows = Math.ceil(n / COLS), CARD = TOP + rows * CH + 14, H = CARD + 500 + FOOTER;
   if (!main || main.H !== H) { main?.free(); main = sheet(PX, H, true); }
   const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 36, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار جزء عشان تبدأ' : 'الأجزاء', PX - 40, 50);
   def.steps.forEach((s, i) => {
@@ -732,8 +755,9 @@ async function enter() {
   audio ??= new (window.AudioContext || window.webkitAudioContext)(); bus ??= soundBus(audio); audio.resume();
   const session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] });
   renderer.xr.setFramebufferScaleFactor(Number(params.get('q')) || 1.2); await renderer.xr.setSession(session);
-  scene.background = null; dome.visible = true; plateMat.uniforms.uFloor.value.set(-2, -1); for (const v of plateMat.uniforms.uHand.value) v.y = 99; needPlace = true; hidden = false; showing.value = 0; goto(-1, true);
-  session.addEventListener('end', () => { scene.background = DESK_BG; dome.visible = false; for (const v of plateMat.uniforms.uHand.value) v.y = 99; seen = ''; stage.position.set(0, 0.9, 0); stage.rotation.set(0, 0, 0); stage.scale.setScalar(1); for (const h of inputs) { h.down = false; h.occ.count = 0; } two = null; resize(); frameDesktop(); goto(0, true); });
+  scene.background = null; dome.visible = true; plateMat.uniforms.uFloor.value.set(-2, -1); for (const v of plateMat.uniforms.uHand.value) v.y = 99; needPlace = true; hidden = false; showing.value = 0; tone(bedOn); goto(-1, true);
+  session.addEventListener('visibilitychange', () => { if (bedOn) tone(session.visibilityState !== 'hidden'); });
+  session.addEventListener('end', () => { tone(false); scene.background = DESK_BG; dome.visible = false; for (const v of plateMat.uniforms.uHand.value) v.y = 99; seen = ''; stage.position.set(0, 0.9, 0); stage.rotation.set(0, 0, 0); stage.scale.setScalar(1); for (const h of inputs) { h.down = false; h.occ.count = 0; } two = null; resize(); frameDesktop(); goto(0, true); });
 }
 function place(frame) {
   const pose = frame.getViewerPose(renderer.xr.getReferenceSpace()); if (!pose) return; const { position: p, orientation: o } = pose.transform; const f = new V3(0, 0, -1).applyQuaternion(new Q(o.x, o.y, o.z, o.w)); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
@@ -742,7 +766,7 @@ function place(frame) {
 let lastT = 0;
 function loop(t, frame) {
   const dt = lastT ? (t - lastT) / 1000 : 0.016; lastT = t; if (frame && needPlace) place(frame);
-  if (renderer.xr.isPresenting) { dome.position.copy(renderer.xr.getCamera().position); update(dt); renderer.render(scene, camera); return; }
+  if (renderer.xr.isPresenting) { dome.position.copy(renderer.xr.getCamera().position); runBed(); update(dt); renderer.render(scene, camera); return; }
   look(Math.min(dt, 0.1)); if (dt < 0.5) pace(dt); if (atHome() && scrollY > $('hero').offsetHeight) return; orbit.update(); update(dt); draw();
 }
 
@@ -763,7 +787,7 @@ $('enter').disabled = $('enter').hidden = !ok || !library.length; $('noxr').hidd
 window.__mr = {
   goto, next, prev, loadModel, enter, stage, free, seek, get selected() { return selected; }, inputs, dimMat, renderer, startLoop: () => renderer.setAnimationLoop(loop),
   get current() { return current; }, get library() { return library; }, get shown() { return shown.map(m => m.id); }, get cut() { return cut; },
-  strip, look, draw, eye, route, toggleApart, board, get main() { return main; }, knob, plateMat, gloves, CUES, soundBus, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
+  strip, look, draw, eye, route, toggleApart, board, get main() { return main; }, knob, plateMat, gloves, CUES, soundBus, makeBed, signal, BED, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
   frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) { look(1 / 30); update(1 / 30); } orbit.update(); return draw(); },
 };
 window.__ready = true;
