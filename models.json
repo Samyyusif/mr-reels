@@ -2,6 +2,59 @@
   "engine": 14,
   "models": [
     {
+      "id": "intro",
+      "title": "حاجات عمرك ما شفتها",
+      "version": 1,
+      "category": "انترو",
+      "tags": [
+        "موتور"
+      ],
+      "sources": [
+        {
+          "title": "الحديد، Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Iron",
+          "used": "شكل البلورة وضلع الخلية 286.65 بيكومتر، ومنه حساب الـ4 مليون ذرة"
+        },
+        {
+          "title": "Reid وزملاته: Our View of the Milky Way، 2019",
+          "url": "https://arxiv.org/pdf/1910.03357",
+          "used": "شكل أذرع المجرة من جدول 2، ومكان الشمس"
+        },
+        {
+          "title": "Wegg وزملاته، 2015",
+          "url": "https://arxiv.org/abs/1504.01401",
+          "used": "طول العارضة اللي في نص المجرة وزاويتها"
+        },
+        {
+          "title": "NASA: The Milky Way",
+          "url": "https://imagine.gsfc.nasa.gov/science/objects/milkyway1.html",
+          "used": "قطر المجرة، 100 ألف سنة ضوئية"
+        },
+        {
+          "title": "Operation Badr، Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Operation_Badr_(1973)",
+          "used": "ارتفاع الساتر وميله، عرض الفتحة والقناة"
+        },
+        {
+          "title": "صورة الكوبري، 7 أكتوبر 1973",
+          "url": "https://en.wikipedia.org/wiki/File:Egyptianbridge.jpg",
+          "used": "شكل الكوبري واللنشات والفتحة في الساتر"
+        },
+        {
+          "title": "T-55، FAS",
+          "url": "https://man.fas.org/dod-101/sys/land/row/t54tank.htm",
+          "used": "شكل الدبابة وعجلاتها ومقاسها"
+        },
+        {
+          "title": "موديل موتور Toyota 4A-FE في نفس المكتبة",
+          "url": "https://github.com/Samyyusif/mr-reels/blob/main/models/car-engine/scene.js",
+          "used": "الموتور كله، ومراجعه جوه الملف"
+        }
+      ],
+      "timeline": false,
+      "strip": 1
+    },
+    {
       "id": "language-model",
       "title": "إزاي السيرش بقى AI؟",
       "version": 3,
