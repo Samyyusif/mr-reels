@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 11;
+export const ENGINE_VERSION = 12;
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -28,7 +28,7 @@ function frameDesktop() {
   if (renderer.xr.isPresenting) return;
   const W = view.clientWidth || 1, H = view.clientHeight || 1, r = slot().getBoundingClientRect(), fw = Math.max(120, r.width), fh = Math.max(120, r.height);
   floorY = r.bottom + scrollY; camera.fov = 45; camera.zoom = 1; camera.aspect = W / H; camera.setViewOffset(W, H, W / 2 - (r.left + r.width / 2), H / 2 - (r.top + scrollY + r.height / 2), W, H);
-  const home = atHome(), h = home ? 0.42 : (current?.height || 0.35) + 0.1, w = home ? 0.3 : Math.max(0.36, (current?.width || 0.3) * 1.3), d = Math.max(h * H / fh, w * H / fw) / (2 * Math.tan(Math.PI / 8)) * 1.08;
+  const home = atHome(), h = home ? 0.42 : Math.max(current?.height || 0.35, current?.def.frame || 0) + 0.1, w = home ? 0.3 : Math.max(0.36, (current?.width || 0.3) * 1.3), d = Math.max(h * H / fh, w * H / fw) / (2 * Math.tan(Math.PI / 8)) * 1.08;
   orbit.target.set(0, 0.86 + h / 2, 0); camera.position.set(0.16, 0.36, 1).normalize().multiplyScalar(d).add(orbit.target); orbit.update();
 }
 let seen = '', floorY = 0;
@@ -49,15 +49,18 @@ const shared = {
   uFocusC: { value: new THREE.Color(C.focus) }, uCream: { value: new THREE.Color(C.cream) },
 };
 const VERT = `
-uniform mat4 uStageInv; varying vec3 vN; varying vec3 vV; varying float vY;
-void main(){ vec4 p=vec4(position,1.); vec3 n=normal;
+uniform mat4 uStageInv; varying vec3 vN; varying vec3 vV; varying float vY; varying vec4 vLit;
+void main(){ vec4 p=vec4(position,1.); vec3 n=normal; vLit=vec4(0.);
+#ifdef USE_INSTANCING_COLOR
+ vLit=vec4(instanceColor,1.);
+#endif
 #ifdef USE_INSTANCING
  p=instanceMatrix*p; n=mat3(instanceMatrix)*n;
 #endif
  vec4 w=modelMatrix*p; vY=(uStageInv*w).y; vec4 mv=viewMatrix*w; vV=-mv.xyz; vN=normalMatrix*n; gl_Position=projectionMatrix*mv; }`;
 const FRAG = `
 uniform float uTime,uCut,uFocus,uFade,uGlass,uSel; uniform vec3 uBlue,uEdge,uFocusC,uCream;
-varying vec3 vN; varying vec3 vV; varying float vY;
+varying vec3 vN; varying vec3 vV; varying float vY; varying vec4 vLit;
 void main(){ if(vY>uCut) discard;
  vec3 N=normalize(vN); vec3 V=normalize(vV); if(!gl_FrontFacing) N=-N;
  float nv=abs(dot(N,V)); float rim=pow(1.-nv,2.);
@@ -65,6 +68,7 @@ void main(){ if(vY>uCut) discard;
  vec3 h=mix(uBlue,uEdge,clamp(rim+.12*scan,0.,1.)); float a=(.24+.62*rim+.12*scan)*mix(1.,.5,uFade);
  vec3 f=uFocusC*(.45+.6*nv)+uCream*rim*.25;
  vec3 c=mix(h,f,uFocus); a=mix(a,mix(.96,.4+.5*rim,uGlass),uFocus);
+ if(vLit.a>.5){ float m=pow(max(vLit.r,max(vLit.g,vLit.b)),.4545); c=mix(uBlue*.45,vLit.rgb*(.75+.35*nv),smoothstep(.02,.25,m)); c=mix(c,uEdge,rim*.22*(1.-uFade)); a=mix(.06+.16*rim,.97,smoothstep(0.,.7,m))*mix(1.,.4,uFade); }
  c=mix(c,uCream,uSel*rim*.7); a=max(a,uSel*(.35+.5*rim));
  float band=smoothstep(.02,0.,uCut-vY); c=mix(c,uEdge,band*.9); a=max(a,band*.9);
  gl_FragColor=vec4(c,a);
@@ -272,14 +276,18 @@ function makeCtx() {
       mesh.frustumCulled = false; mesh.userData.noSelect = true; const o = ctx.part(name, mesh); let s = 0;
       o.move = d => { s = (((s + d) % 1) + 1) % 1; for (let i = 0; i < count; i++) { const p = curve.getPointAt(Math.min(1, Math.max(0, map((i / count + s) % 1)))); mesh.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)); } mesh.instanceMatrix.needsUpdate = true; }; o.move(0); return o;
     },
+    surface(s) { surfaces.push(s); return s; },
+    /** Read a file that lies next to scene.js. */
+    async bytes(file) { return (await fetch(new URL(file, ctx.baseURL).href)).arrayBuffer(); },
     async glb(file) { return (await new GLTFLoader().loadAsync(new URL(file, ctx.baseURL).href)); },
   };
   return ctx;
 }
 function clearModel() {
+  surfaces = []; mousePen = null; for (const h of inputs) h.pen = h.touch = null;
   modelRoot.traverse(o => { o.geometry?.dispose(); });
   if (current) for (const p of Object.values(current.ctx.parts)) { p.mats.mesh.dispose(); p.mats.line.dispose(); }
-  selected = null; free.position.set(0, 0, 0); free.quaternion.identity(); free.scale.setScalar(1); modelRoot.clear(); for (const l of [...overlay.children]) l.free?.(); overlay.clear(); current = null;
+  for (const o of modelRoot.children) o.traverse(x => { if (x.isSprite || x.isLineSegments) { x.material.map?.dispose(); x.material.dispose(); } }); selected = null; free.position.set(0, 0, 0); free.quaternion.identity(); free.scale.setScalar(1); modelRoot.clear(); for (const l of [...overlay.children]) l.free?.(); overlay.clear(); current = null;
 }
 async function loadModel(id) {
   const token = ++loadToken, entry = library.find(m => m.id === id); if (!entry) return; failed = false;
@@ -315,7 +323,7 @@ function goto(i, quiet) {
   for (const p of Object.values(ctx.parts)) p.moved = false; selected = ctx.parts[s.select] || null;
   if (def.timeline) { ctx.playing = true; if (s.time || i <= 0) ctx.time = s.time ? s.time[0] : 0; } $('tl').hidden = !def.timeline;
   for (const d of s.labels || []) { const sp = makeLabel(d.color); if (d.size) sp.setSize(d.size); overlay.add(sp); labels.push({ d, sp }); }
-  $('say').textContent = i < 0 ? '' : s.say || ''; $('dots').replaceChildren(...def.steps.map((_, k) => { const d = el('button', k === i ? 'on' : ''); d.ariaLabel = `خطوة ${k + 1}`; if (k === i) d.ariaCurrent = 'step'; d.onclick = () => goto(k); return d; })); $('count').textContent = i < 0 ? '' : `خطوة ${i + 1} من ${n}`; def.onStep?.(ctx, i); drawInfo(); drawParts();
+  $('say').textContent = i < 0 ? '' : s.say || ''; $('dots').replaceChildren(...def.steps.map((_, k) => { const d = el('button', k === i ? 'on' : ''); d.ariaLabel = `خطوة ${k + 1}`; if (k === i) d.ariaCurrent = 'step'; d.onclick = () => goto(k); return d; })); $('count').textContent = i < 0 ? '' : `خطوة ${i + 1} من ${n}`; def.onStep?.(ctx, i); drawActions(); drawInfo(); drawParts();
   wave(); if (!quiet) cue(i < 0 ? 'close' : ctx.prev < 0 ? 'open' : 'step');
 }
 const next = () => goto(current ? current.ctx.step + 1 : 0), prev = () => goto(current ? current.ctx.step - 1 : 0);
@@ -329,9 +337,12 @@ function cycleModel() { const l = shown.length ? shown : library; if (!current) 
 // The text follows the part held by the user, then step.about, then the first focused part. Steps may carry a short tag for the list of parts.
 const infoOf = n => { const i = current?.def.info?.[n]; return typeof i === 'string' ? infoOf(i) : i; };
 function infoNow() { if (!current?.def.info || current.ctx.step < 0) return null; const s = current.def.steps[current.ctx.step]; return (selected && infoOf(selected.name)) || infoOf(s.about) || infoOf(s.focus?.[0]) || null; }
-const INFO = [['use', 'فايدته'], ['why', 'ليه شكله كده']];
-function drawInfo() { const i = infoNow(); $('info').hidden = !i; if (i) $('info').replaceChildren(...INFO.filter(([k]) => i[k]).flatMap(([k, t]) => [el('dt', '', t), el('dd', '', i[k])])); }
-function drawParts() { const { def, ctx } = current, on = def.steps.some(s => s.tag); $('parts').hidden = !on; $('dots').classList.toggle('many', def.steps.length > 10); if (on) $('partlist').replaceChildren(...def.steps.map((s, i) => { const b = el('button', 'lit', s.tag || String(i + 1)); if (i === ctx.step) b.ariaCurrent = 'step'; b.onclick = () => { $('partsdlg').close(); goto(i); }; return b; })); }
+// infoTitles: [['key','title'],...] replaces the two titles; stepsName replaces the word for the list of parts.
+const infoRows = () => current?.def.infoTitles || [['use', 'فايدته'], ['why', 'ليه شكله كده']], stepsName = () => current?.def.stepsName || ['الأجزاء', 'جزء'];
+function drawInfo() { const i = infoNow(); $('info').hidden = !i; if (i) $('info').replaceChildren(...infoRows().filter(([k]) => i[k]).flatMap(([k, t]) => [el('dt', '', t), el('dd', '', i[k])])); }
+const actionsNow = () => (current && current.ctx.step >= 0 && current.def.actions?.(current.ctx)) || [];
+function drawActions() { const l = actionsNow(); $('acts').hidden = !l.length; $('acts').replaceChildren(...l.map(a => { const b = el('button', 'lit', a.text); b.onclick = a.act; return b; })); }
+function drawParts() { const { def, ctx } = current, on = def.steps.some(s => s.tag); $('parts').hidden = !on; $('parts').textContent = $('parth').textContent = 'كل ' + stepsName()[0]; $('dots').classList.toggle('many', def.steps.length > 10); if (on) $('partlist').replaceChildren(...def.steps.map((s, i) => { const b = el('button', 'lit', s.tag || String(i + 1)); if (i === ctx.step) b.ariaCurrent = 'step'; b.onclick = () => { $('partsdlg').close(); goto(i); }; return b; })); }
 
 /* ---------- take apart, put together ---------- */
 // A model may say how it comes apart: apart: { name: [x,y,z] } in its own units, or an axis 'x' | 'y' | 'z'.
@@ -409,13 +420,13 @@ function setTitle(id, t) {
 }
 // Where the viewer stands, -1..1: pointer, phone tilt, or a slow sway when nothing moves.
 const eye = { x: 0, y: 0, tx: 0, ty: 0, last: -9 }; let turned = '', tilt0 = null, clockP = 0;
-addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; eye.tx = e.clientX / innerWidth * 2 - 1; eye.ty = e.clientY / innerHeight * 2 - 1; eye.last = clockP; });
+addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || mousePen) return; eye.tx = e.clientX / innerWidth * 2 - 1; eye.ty = e.clientY / innerHeight * 2 - 1; eye.last = clockP; });
 const aim = new THREE.Raycaster(), ndc = new THREE.Vector2(), deck = new THREE.Plane();
 function touchPlate(e) { if (renderer.xr.isPresenting) return; const b = view.getBoundingClientRect(), v = plateMat.uniforms.uHand.value[0]; ndc.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); aim.setFromCamera(ndc, camera); deck.set(UP, -plateMat.uniforms.uC.value.y); if (ndc.y < -1 || !aim.ray.intersectPlane(deck, v)) v.y = 99; }
 addEventListener('pointermove', touchPlate); addEventListener('pointerdown', touchPlate); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerType !== 'mouse' && !renderer.xr.isPresenting) plateMat.uniforms.uHand.value[0].y = 99; });
 addEventListener('deviceorientation', e => { if (e.gamma == null) return; tilt0 ??= [e.gamma, e.beta]; tilt0[0] += (e.gamma - tilt0[0]) * 0.004; tilt0[1] += (e.beta - tilt0[1]) * 0.004; const k = v => Math.max(-1, Math.min(1, v / 22)); eye.tx = k(e.gamma - tilt0[0]); eye.ty = k(e.beta - tilt0[1]); if (Math.abs(eye.tx) + Math.abs(eye.ty) > 0.08) eye.last = clockP; });
 function look(dt) {
-  clockP += dt; const idle = clockP - eye.last > 4, e = 1 - Math.exp(-dt * (idle ? 1.2 : 5)); eye.x += ((calm ? 0 : idle ? Math.sin(clockP * 0.45) * 0.55 : eye.tx) - eye.x) * e; eye.y += ((calm || idle ? 0 : eye.ty) - eye.y) * e;
+  clockP += dt; const idle = clockP - eye.last > 4, e = 1 - Math.exp(-dt * (idle ? 1.2 : 5)); eye.x += ((calm ? 0 : document.body.classList.contains('writing') ? 0 : idle ? Math.sin(clockP * 0.45) * 0.55 : eye.tx) - eye.x) * e; eye.y += ((calm || idle ? 0 : eye.ty) - eye.y) * e;
   const home = atHome(), az = home ? 0 : Math.max(-1, Math.min(1, (orbit.getAzimuthalAngle() - 0.159) * 0.7)), root = document.documentElement.style, x = Math.max(-1.4, Math.min(1.4, eye.x + az)); homeT += dt;
   if (home) beamMat.uniforms.uOn.value += (1.5 - beamMat.uniforms.uOn.value) * e;
   root.setProperty('--tx', x.toFixed(3)); root.setProperty('--ty', eye.y.toFixed(3)); root.setProperty('--rev', calm || failed ? 1 : Math.min(1, Math.max(0, home ? homeT / 0.9 : current ? cut / (current.height * 0.8) : 0)).toFixed(3));
@@ -435,8 +446,9 @@ const blur = (from, to, x, y, k) => { const u = blurMat.uniforms; u.t.value = fr
 const spot = new V3(), UP = new V3(0, 1, 0);
 let slow = 0, level = 0; // slower devices first lose sharpness, then the glow
 function pace(dt) { slow += ((dt > 0.03 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && level < 2 && clockP > 4) { slow = 0; if (++level === 1) { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.2)); } } }
+function swayed() { camera.position.sub(orbit.target).applyAxisAngle(UP, eye.x * 0.2).add(orbit.target); camera.position.y -= eye.y * 0.06; camera.lookAt(orbit.target); }
 function draw() {
-  spot.copy(camera.position); camera.position.sub(orbit.target).applyAxisAngle(UP, eye.x * 0.2).add(orbit.target); camera.position.y -= eye.y * 0.06; camera.lookAt(orbit.target);
+  spot.copy(camera.position); swayed();
   const k = renderer.getPixelRatio(), H = view.clientHeight, y = H - floorY; plateMat.uniforms.uFloor.value.set((y - 24) * k, (y + 60 + H * 0.05) * k); renderer.render(scene, camera); const info = { ...renderer.info.render }, w = Math.max(4, view.clientWidth >> 1), h = Math.max(4, view.clientHeight >> 1);
   if (level > 1) { camera.position.copy(spot); camera.lookAt(orbit.target); return info; }
   if (glow.src.width !== w || glow.src.height !== h) { glow.src.setSize(w, h); glow.a.setSize(w >> 1, h >> 1); glow.b.setSize(w >> 1, h >> 1); glow.c.setSize(w >> 3, h >> 3); glow.d.setSize(w >> 3, h >> 3); }
@@ -490,7 +502,7 @@ function update(dt) {
       if (!p.held && !p.moved) { const e = current.apart === 1 ? current.off[p.name] : current.apart ? null : s.explode?.[p.name]; tmp.copy(p.home); if (e) tmp.add(tmpV(e)); p.pivot.position.lerp(tmp, ease); p.pivot.quaternion.slerp(IDQ, ease); p.pivot.scale.lerp(one, ease); }
     }
   }
-  updateHands(dt); updateBoard(dt); stage.updateMatrixWorld(true); shared.uStageInv.value.copy(free.matrixWorld).invert();
+  updateHands(dt); updateBoard(dt); runSurfaces(); document.body.classList.toggle('writing', !renderer.xr.isPresenting && !!surfaceNow()); stage.updateMatrixWorld(true); shared.uStageInv.value.copy(free.matrixWorld).invert();
   for (const { d, sp } of labels) {
     const p = current.ctx.parts[d.part]; sp.setText(typeof d.text === 'function' ? d.text(current.ctx) : d.text); sp.visible = cut > current.height;
     if (p) { p.local.getCenter(sp.position); sp.position.y = p.local.max.y; p.pivot.localToWorld(sp.position); stage.worldToLocal(sp.position); sp.position.y += 0.03; } else { stage.worldToLocal(free.localToWorld(sp.position.set(0, current.height, 0))); sp.position.y += 0.05; }
@@ -498,6 +510,35 @@ function update(dt) {
   }
 }
 const tv = new V3(); const tmpV = a => tv.set(a[0], a[1], a[2]);
+
+/* ---------- surfaces to write on ---------- */
+// ctx.surface({ on, w, h, active, stroke }): the XY plane of the object `on`, w by h around its origin, front towards +Z.
+// stroke(x, y, phase) gets points in the object's own units; phase is 'start', 'move' or 'end'. A bare fingertip writes by touching it;
+// a controller writes with the trigger from any distance, and so does a pinch pointed at it. On the page, the mouse or a finger writes.
+let surfaces = []; const sP = new V3(), sD = new V3(), sI = new M4(), sS = new V3();
+const surfaceNow = () => current && current.ctx.step >= 0 && cut > current.height && current.apart < 1 ? surfaces.find(s => s.active()) : null;
+function onSurface(s, p) { s.on.updateWorldMatrix(true, false); sI.copy(s.on.matrixWorld).invert(); const k = s.on.getWorldScale(sS).x, q = p.clone().applyMatrix4(sI); return { x: q.x, y: q.y, z: q.z * k, in: Math.abs(q.x) <= s.w / 2 && Math.abs(q.y) <= s.h / 2 }; }
+function rayOnSurface(s, o, d) { s.on.updateWorldMatrix(true, false); sI.copy(s.on.matrixWorld).invert(); const a = o.clone().applyMatrix4(sI), b = d.clone().transformDirection(sI); if (Math.abs(b.z) < 0.02) return null; const t = -a.z / b.z; if (t <= 0) return null; a.addScaledVector(b, t); return { x: a.x, y: a.y, z: 0, in: Math.abs(a.x) <= s.w / 2 && Math.abs(a.y) <= s.h / 2 }; }
+const handRay = h => { h.ctrl.updateWorldMatrix(true, false); return [sP.setFromMatrixPosition(h.ctrl.matrixWorld), sD.set(0, 0, -1).transformDirection(h.ctrl.matrixWorld)]; };
+/** True when this press starts writing, so that it does not also move the model or change the step. */
+function penBegin(h) {
+  const s = surfaceNow(); if (!s) return false; const n = onSurface(s, h.p0); if (h.isHand && n.in && Math.abs(n.z) < 0.09) { h.mode = 'used'; return true; }
+  const q = rayOnSurface(s, ...handRay(h)); if (!q?.in) return false; h.mode = 'pen'; h.pen = s; s.stroke(q.x, q.y, 'start'); return true;
+}
+function runSurfaces() {
+  const s = surfaceNow(); for (const h of inputs) {
+    if (h.pen && (h.pen !== s || !h.down || h.mode !== 'pen')) { h.pen.stroke(0, 0, 'end'); h.pen = null; }
+    if (h.pen) { const q = rayOnSurface(h.pen, ...handRay(h)); if (q?.in) h.pen.stroke(q.x, q.y, 'move'); continue; }
+    const j = s && h.side && h.isHand && h.hand.joints['index-finger-tip']; if (!j || h.down) { if (h.touch) { h.touch.stroke(0, 0, 'end'); h.touch = null; } continue; }
+    const q = onSurface(s, j.getWorldPosition(sP)), r = 0.006; // the joint sits inside the fingertip
+    if (h.touch && (!q.in || q.z > 0.02 + r || q.z < -0.05)) { h.touch.stroke(0, 0, 'end'); h.touch = null; } else if (!h.touch && q.in && q.z < 0.004 + r && q.z > -0.03) { h.touch = s; h.poked = clock; s.stroke(q.x, q.y, 'start'); } else if (h.touch) { h.poked = clock; s.stroke(q.x, q.y, 'move'); }
+  }
+}
+let mousePen = null;
+function pageRay(e) { const b = view.getBoundingClientRect(), keep = camera.position.clone(); swayed(); camera.updateMatrixWorld(); aim.setFromCamera(ndc.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), camera); camera.position.copy(keep); camera.lookAt(orbit.target); camera.updateMatrixWorld(); return [aim.ray.origin, aim.ray.direction]; }
+view.addEventListener('pointerdown', e => { const s = !renderer.xr.isPresenting && surfaceNow(); if (!s) return; const q = rayOnSurface(s, ...pageRay(e)); if (!q?.in) return; e.stopPropagation(); e.preventDefault(); mousePen = { s, id: e.pointerId }; s.stroke(q.x, q.y, 'start'); }, true);
+addEventListener('pointermove', e => { if (!mousePen || mousePen.id !== e.pointerId) return; for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const q = rayOnSurface(mousePen.s, ...pageRay(c)); if (q?.in) mousePen.s.stroke(q.x, q.y, 'move'); } });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (mousePen?.id === e.pointerId) { mousePen.s.stroke(0, 0, 'end'); mousePen = null; } });
 
 /* ---------- hands and controllers ---------- */
 const occMat = new THREE.MeshBasicMaterial({ colorWrite: false }); const occGeo = new THREE.SphereGeometry(1, 10, 8);
@@ -577,6 +618,7 @@ function begin(h) {
   if ((u || lit) && (u?.near || lit && h.litNear || !(h.at || h.p0.distanceTo(stage.position) < 0.12))) {
     if (lit || u?.b) { h.mode = 'ui'; h.btn = lit || u.b; } else { h.mode = 'panel'; } board.updateWorldMatrix(true, false); h.rel = m.invert().multiply(board.matrixWorld); return;
   }
+  if (penBegin(h)) return;
   renderer.xr.getCamera().getWorldQuaternion(tmpQ); h.right = new V3(1, 0, 0).applyQuaternion(tmpQ).setY(0).normalize();
   if (on && o.down && !o.wait && (o.mode === 'air' || o.mode === 'move')) {
     h.mode = o.mode = 'two'; handPose(o, o.p0, o.q0); const obj = target(); obj.updateWorldMatrix(true, false); const [a, b] = inputs;
@@ -668,15 +710,15 @@ function litButton(q, x, y, w, h, text, act, rgb = '55,138,221') {
   g.fillStyle = `rgb(${rgb})`; g.fillRect(x + 14, y + h - 5, w - 28, 5); let z = 41; do pen(g, --z, '#fff', 600); while (g.measureText(text).width > w - 44 && z > 26); g.textAlign = 'center'; g.fillText(text, x + w / 2, y + h / 2); q.buttons.push({ x, y, w, h, act });
 }
 function wrap(g, text, max) { const out = ['']; for (const w of text.split(' ')) { const t = out.at(-1) ? out.at(-1) + ' ' + w : w; if (g.measureText(t).width > max && out.at(-1)) out.push(w); else out[out.length - 1] = t; } return out; }
-const FOOTER = 118 + 20 + 94 + 16 + 94 + 40;
+const FOOTER = 118 + 20 + 94 + 16 + 94 + 40, extra = () => current.def.actions ? 114 : 0;
 function footer(q, y, open) {
-  const w = PX / 2 - 50, L = 40, Rr = PX / 2 + 10; litButton(q, L, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
+  const w = PX / 2 - 50, L = 40, Rr = PX / 2 + 10, more = actionsNow(); more.forEach((a, i) => { const k = (PX - 80 - 20 * (more.length - 1)) / more.length; litButton(q, PX - 40 - k - i * (k + 20), y, k, 98, a.text, a.act, '181,212,244'); }); y += extra(); litButton(q, L, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
   litButton(q, Rr, y, w, 94, bedOn ? 'اقفل صوت الخلفية' : 'شغّل صوت الخلفية', () => setBed(!bedOn)); litButton(q, L, y, w, 94, glove ? 'إيدي عادية' : 'إيدي هولوجرام', () => setGlove(!glove)); y += 110;
   litButton(q, Rr, y, w, 94, 'رجوع للموقع', leave); litButton(q, L, y, w, 94, 'إخفاء اللوحة', () => showBoard(false)); q.redraw();
 }
 function drawBoard() {
-  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name, glove, bedOn].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
-  const n = def.steps.length, ROW = 106, TOP = 104, H = TOP + n * ROW + 24 + FOOTER;
+  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name, glove, bedOn, actionsNow().map(a => a.text)].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
+  const n = def.steps.length, ROW = 106, TOP = 104, H = TOP + n * ROW + 24 + FOOTER + extra();
   if (!main || main.H !== H) { main?.free(); main = sheet(PX, H, true); }
   const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 38, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار مرحلة عشان تبدأ' : 'المراحل', PX - 40, 58);
   def.steps.forEach((s, i) => {
@@ -688,16 +730,16 @@ function drawBoard() {
 }
 // Models that explain their parts have many steps: a grid of short names, then the text of the part in hand.
 function drawInfoBoard(info, open) {
-  const { def, ctx } = current, n = def.steps.length, COLS = 4, CW = (PX - 48) / COLS, CH = 80, TOP = 92, rows = Math.ceil(n / COLS), CARD = TOP + rows * CH + 14, H = CARD + 500 + FOOTER;
+  const { def, ctx } = current, n = def.steps.length, COLS = 4, CW = (PX - 48) / COLS, CH = 80, TOP = 92, rows = Math.ceil(n / COLS), CARD = TOP + rows * CH + 14, H = CARD + 500 + FOOTER + extra();
   if (!main || main.H !== H) { main?.free(); main = sheet(PX, H, true); }
-  const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 36, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار جزء عشان تبدأ' : 'الأجزاء', PX - 40, 50);
+  const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 36, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? `اختار ${stepsName()[1]} عشان تبدأ` : stepsName()[0], PX - 40, 50);
   def.steps.forEach((s, i) => {
     const x = PX - 24 - (i % COLS + 1) * CW, y = TOP + Math.floor(i / COLS) * CH, on = i === ctx.step; if (on) { g.fillStyle = 'rgba(239,159,39,.24)'; g.fillRect(x + 4, y + 4, CW - 8, CH - 8); } g.fillStyle = on ? C.focus : 'rgba(55,138,221,.7)'; g.fillRect(x + 12, y + CH - 8, CW - 24, on ? 5 : 2);
     let size = 31; const t = s.tag || String(i + 1); do { pen(g, size, on ? '#fff' : '#cfe2f5', on ? 600 : 400); size -= 1; } while (g.measureText(t).width > CW - 20 && size > 18); g.textAlign = 'center'; g.fillText(t, x + CW / 2, y + CH / 2 - 2); q.buttons.push({ x, y, w: CW, h: CH, act: () => goto(i) });
   });
   let y = CARD + 34; g.textAlign = 'right'; const say = def.steps[ctx.step]?.say;
   if (info) {
-    pen(g, 40, C.focus, 700); g.textAlign = 'right'; g.fillText(info.name, PX - 40, y); let size = 33, L; do { size -= 1; pen(g, size, '#fff', 400); L = INFO.filter(([k]) => info[k]).map(([k, t]) => [t, wrap(g, info[k], PX - 80)]); } while (L.reduce((a, [, l]) => a + l.length * size * 1.42 + size * 1.7, 0) > 430 && size > 20);
+    pen(g, 40, C.focus, 700); g.textAlign = 'right'; g.fillText(info.name, PX - 40, y); let size = 33, L; do { size -= 1; pen(g, size, '#fff', 400); L = infoRows().filter(([k]) => info[k]).map(([k, t]) => [t, wrap(g, info[k], PX - 80)]); } while (L.reduce((a, [, l]) => a + l.length * size * 1.42 + size * 1.7, 0) > 430 && size > 20);
     y += 48; for (const [t, l] of L) { pen(g, size - 2, C.edge, 600); g.textAlign = 'right'; g.fillText(t, PX - 40, y); y += size * 1.45; pen(g, size, '#fff', 400); for (const x of l) { g.fillText(x, PX - 40, y); y += size * 1.42; } y += size * 0.35; }
   } else if (say) { pen(g, 38, '#fff', 500); g.textAlign = 'right'; wrap(g, say, PX - 80).forEach((t, k) => g.fillText(t, PX - 40, y + 10 + k * 54)); }
   footer(q, CARD + 500, open);
@@ -787,7 +829,7 @@ $('enter').disabled = $('enter').hidden = !ok || !library.length; $('noxr').hidd
 window.__mr = {
   goto, next, prev, loadModel, enter, stage, free, seek, get selected() { return selected; }, inputs, dimMat, renderer, startLoop: () => renderer.setAnimationLoop(loop),
   get current() { return current; }, get library() { return library; }, get shown() { return shown.map(m => m.id); }, get cut() { return cut; },
-  strip, look, draw, eye, route, toggleApart, board, get main() { return main; }, knob, plateMat, gloves, CUES, soundBus, makeBed, signal, BED, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
+  strip, look, draw, eye, route, toggleApart, toScreen(v) { const keep = camera.position.clone(); swayed(); camera.updateMatrixWorld(); v.project(camera); camera.position.copy(keep); camera.lookAt(orbit.target); camera.updateMatrixWorld(); const b = view.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, board, get main() { return main; }, knob, plateMat, gloves, CUES, soundBus, makeBed, signal, BED, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
   frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) { look(1 / 30); update(1 / 30); } orbit.update(); return draw(); },
 };
 window.__ready = true;

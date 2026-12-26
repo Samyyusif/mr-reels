@@ -24,6 +24,7 @@ button{cursor:pointer}
 #view{position:absolute;inset:0;overflow:hidden;transition:opacity .35s}
 #view canvas{display:block;touch-action:pan-y!important}
 
+.writing #view canvas{touch-action:none!important;cursor:crosshair}
 #hud{position:relative;z-index:1;min-height:100svh;display:grid;pointer-events:none;perspective:900px;overflow-x:clip;
   padding:max(10px,env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));
   grid-template:"top" auto "name" auto "focus" minmax(220px,1fr) "text" auto/minmax(0,1fr)}
@@ -67,6 +68,8 @@ h1 span+span{position:absolute;inset:0;color:var(--beam);opacity:var(--o);transf
 #prev,#next{flex:1}
 #enter{--c:239,159,39;flex:1 0 100%;font-weight:600;min-height:60px;color:#fff}
 #panel .row{flex-wrap:wrap}
+#acts{margin-bottom:8px}
+#acts button{--c:181,212,244;flex:1}
 #tl{align-items:center;margin-bottom:8px;flex-wrap:nowrap!important}
 #time{flex:1;min-width:0;height:52px;accent-color:var(--focus)}
 .quiet{min-height:44px;color:var(--edge);font-size:15px;border-bottom:0;text-decoration:underline;text-decoration-color:var(--beam);text-decoration-thickness:2px;text-underline-offset:9px}
@@ -164,6 +167,7 @@ dd{margin:0;color:var(--edge);font-size:15px}
     <p id="say" aria-live="polite"></p>
     <dl id="info" hidden></dl>
     <div id="prog"><div id="dots" role="group" aria-label="الخطوات"></div><span id="count"></span><button class="quiet" id="parts" hidden>كل الأجزاء</button></div>
+    <div class="row" id="acts" hidden></div>
     <div class="row" id="tl" hidden><button class="lit" id="play">إيقاف</button><input id="time" type="range" min="0" max="1" step="0.001" value="0" aria-label="التايملاين" dir="ltr"></div>
     <div class="row">
       <button class="lit" id="enter" disabled hidden>ادخل Mixed Reality</button>
@@ -190,6 +194,6 @@ dd{margin:0;color:var(--edge);font-size:15px}
     <dt>تعتيم الأوضة</dt><dd>شمال في الهوا، ثبت وحرك لفوق أو تحت</dd>
     <dt>التايملاين</dt><dd>يمين في الهوا، ثبت وحرك يمين أو شمال. قرصة سريعة تكمل</dd>
   </dl></div></dialog>
-<script type="module" src="./engine.js?v=11"></script>
+<script type="module" src="./engine.js?v=12"></script>
 </body>
 </html>
