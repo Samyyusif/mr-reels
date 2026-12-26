@@ -105,6 +105,7 @@ export default {
     const ear = x => ctx.ring(0.16, 0.07, 0.07).rotateY(Math.PI / 2).translate(x, 0.24, 0);
     const piece = mesh([new THREE.ExtrudeGeometry(u, { depth: 0.32, bevelEnabled: false }).translate(0, 0, -0.16), ear(-0.165), ear(0.165)]); piece.userData.noSelect = true; ctx.piece = ctx.part('piece', piece);
   },
+  apart: { stock0: [0, 0, 2.2], stock1: [0, 0, 2.2], stock2: [0, 0, 2.2], stock3: [0, 0, 2.2], stock4: [0, 0, 2.2], stock5: [0, 0, 2.2], plan: [0, 1.6, 0] },
   steps: [
     { say: 'القطعة دي شغلها 3 دقايق، وقعدت 24 يوم. ليه؟', focus: ['piece'], labels: [{ text: () => 'فات ' + days.toFixed(1) + ' يوم', at: [0.1, 0, 0] }, { text: () => 'شغل ' + work + ' ثانية', at: [-0.1, 0, 0] }] },
     { say: 'الخريطة بتعد الانتظار. أطول كومة 7.6 يوم.', focus: ['stock1'], labels: NOW.map((d, i) => ({ part: 'stock' + i, text: i === 1 ? d + ' يوم' : String(d), size: i === 1 ? 0.036 : 0.028 })) },

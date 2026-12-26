@@ -25,6 +25,7 @@ export default {
     pis.position.y = CY; ctx.pis = ctx.part('piston', pis);
     ctx.part('cylinder', at(new THREE.LatheGeometry([V(43.1, -76), V(49, -76), V(49, 60), V(43.1, 60), V(43.1, -76)], 48), 0, CY + ROD + 24, 0));
   },
+  apart: 'y',
   steps: [
     { say: 'المكبس بيتحرك في خط، والعمود بيلف. إزاي؟' },
     { say: 'الذراع ماسك المكبس من فوق، والكرنك من تحت.', focus: ['rod'] },

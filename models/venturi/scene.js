@@ -19,6 +19,7 @@ export default {
     ctx.lines = [[0, 0], [0.62, 0], [-0.62, 0], [0, 0.62], [0, -0.62]].map(([a, b], i) => ctx.flow('water' + i, { points: Array.from({ length: 91 }, (_, k) => { const x = L * k / 90, r = radius(x); return [x - L / 2, Y + a * r, b * r]; }), count: 26, radius: 1.9, map }));
     const st = new THREE.Group(); for (const x of [X[1] / 2, X[5] - OUT / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(8, Y - D - W, 36)); b.position.set(x - L / 2, (Y - D - W) / 2, 0); st.add(b); } ctx.part('stand', st);
   },
+  apart: { inlet: [-30, 26, 0], throat: [0, 26, 0], outlet: [30, 26, 0], stand: [0, 0, 0] },
   steps: [
     { say: 'بص على النقط. ليه بتجري في النص؟' },
     { say: 'نفس كمية المية لازم تعدي من مكان أضيق.', focus: ['throat'], glass: true },

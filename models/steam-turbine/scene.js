@@ -113,6 +113,7 @@ export default {
     // كيلو بخار واحد بحجمه الحقيقي جنب التربينة
     const kg = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32)); kg.scale.setScalar(ball(0.027)); kg.userData.noEdges = kg.userData.noSelect = kg.userData.ignoreSize = true; ctx.kg = ctx.part('kg', kg); ctx.v = 0.027;
   },
+  apart: { hp: [-900, 1800, 0], ip: [0, 1800, 0], lp: [900, 1800, 0], last: [2700, 1800, 0], pipes: [0, 2700, 0], bearings: [0, 0, 0], casing: [0, -1300, 0] },
   steps: [
     { say: 'أول ريشة قد الصباع، وآخر ريشة قد دراعك. ليه؟', hide: ['kg'] },
     { say: 'ده كيلو بخار. ضغطه بيقل، فحجمه بيكبر 1200 مرة.', focus: ['kg'], glass: true, hide: ['pipes', 'steam'], labels: [{ text: ctx => 'كيلو بخار: ' + (ctx.v < 0.1 ? ctx.v.toFixed(3) : ctx.v < 10 ? ctx.v.toFixed(1) : ctx.v.toFixed(0)) + ' م³' }] },

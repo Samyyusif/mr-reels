@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 5;
+export const ENGINE_VERSION = 6;
 const V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -235,7 +235,7 @@ async function loadModel(id) {
     for (const p of Object.values(ctx.parts)) { p.local = boxIn(p.object, p.pivot); if (!p.object.userData.ignoreSize) box.union(boxIn(p.object, modelRoot)); }
     const size = box.getSize(new V3()), k = (def.size || 0.3) / Math.max(size.x, size.y, size.z), c = box.getCenter(new V3());
     modelRoot.scale.setScalar(k); modelRoot.position.set(-c.x * k, 0.05 - box.min.y * k, -c.z * k);
-    current = { def, ctx, entry, height: 0.05 + size.y * k, width: size.x * k }; frameDesktop(); nameTag.setText(def.title); setTitle('title', def.title); if (!renderer.xr.isPresenting) cut = 0;
+    current = { def, ctx, entry, height: 0.05 + size.y * k, width: size.x * k, k, root: modelRoot.position.clone(), apart: 0, off: null, shrink: 1 }; frameDesktop(); nameTag.setText(def.title); setTitle('title', def.title); if (!renderer.xr.isPresenting) cut = 0;
     history.replaceState(null, '', location.pathname + location.search + '#' + entry.id); goto(renderer.xr.isPresenting ? -1 : 0, true);
   } catch (e) { console.error('MODEL_ERROR ' + entry.id + ': ' + (e.stack || e)); failed = true; $('say').textContent = 'الفكرة دي فيها خطأ وماتحملتش. ارجع للمكتبة واختار غيرها.'; }
 }
@@ -251,7 +251,7 @@ const span = () => { const { def, ctx } = current; return def.steps[ctx.step]?.t
 function seek(t) { const [a, b] = span(), d = b - a; current.ctx.time = current.def.timeline.loop === false ? Math.min(b, Math.max(a, t)) : a + ((((t - a) % d) + d) % d); }
 function goto(i, quiet) {
   if (!current) return; const { def, ctx } = current, n = def.steps.length; if (i >= n) i = -1; if (i < -1) i = -1;
-  ctx.prev = ctx.step; ctx.step = i; ctx.stepT = 0; const s = def.steps[i] || {};
+  current.apart = 0; ctx.prev = ctx.step; ctx.step = i; ctx.stepT = 0; const s = def.steps[i] || {};
   for (const l of labels) { overlay.remove(l.sp); l.sp.free(); } labels = [];
   for (const p of Object.values(ctx.parts)) p.moved = false; selected = ctx.parts[s.select] || null;
   if (def.timeline) { ctx.playing = true; if (s.time || i <= 0) ctx.time = s.time ? s.time[0] : 0; } $('tl').hidden = !def.timeline;
@@ -264,6 +264,32 @@ const next = () => goto(current ? current.ctx.step + 1 : 0), prev = () => goto(c
 const pageStep = d => { if (!current) return; const n = current.def.steps.length; goto((Math.max(0, current.ctx.step) + d + n) % n); };
 // Left pinch before starting walks through what the page is showing, so a search or a category also narrows the headset.
 function cycleModel() { const l = shown.length ? shown : library; if (!current) return; const i = l.findIndex(m => m.id === current.entry.id); if (l.length < 2 && i === 0) return; beep(520, 700); loadModel(l[(i + 1) % l.length].id); }
+
+/* ---------- take apart, put together ---------- */
+// A model may say how it comes apart: apart: { name: [x,y,z] } in its own units, or an axis 'x' | 'y' | 'z'.
+// Otherwise parts are pushed away from the centre until none of them overlap.
+const isApart = () => !!current && (current.apart === 1 || (current.apart === 0 && (!!current.def.steps[current.ctx.step]?.explode || Object.values(current.ctx.parts).some(p => p.moved))));
+function toggleApart() {
+  if (!current) return; if (current.ctx.step < 0) goto(0, true); const open = !isApart(), parts = Object.values(current.ctx.parts); if (open) planApart(); current.apart = open ? 1 : -1;
+  for (const p of parts) p.moved = false; selected = null; plateMat.uniforms.uPulse.value = 0.08; beep(open ? 420 : 760, open ? 840 : 380, 0.16);
+}
+function planApart() {
+  const how = current.def.apart, hide = current.def.steps[current.ctx.step]?.hide || [], all = new THREE.Box3(), off = {}, L = [];
+  for (const p of Object.values(current.ctx.parts)) { if (p.object.userData.noSelect || hide.includes(p.name)) continue; const b = boxIn(p.object, p.pivot).translate(p.home), o = Array.isArray(how?.[p.name]) ? new V3(...how[p.name]) : new V3(); L.push({ n: p.name, b, o }); all.union(b); }
+  const mid = all.getCenter(new V3()), size = all.getSize(new V3()), gap = Math.max(size.x, size.y, size.z) * 0.07, axes = typeof how === 'string' ? [how] : ['x', 'y', 'z'];
+  if (!how || typeof how === 'string') {
+    const c = q => q.c ??= q.b.getCenter(new V3()), h = q => q.h ??= q.b.getSize(new V3()).multiplyScalar(0.5);
+    for (const q of L) for (const a of axes) q.o[a] = (c(q)[a] - mid[a]) * 0.4;
+    for (let k = 0; k < 90; k++) { let hit = false;
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+        const A = L[i], B = L[j]; let best = null, cost = Infinity, clear = false;
+        for (const a of ['x', 'y', 'z']) { const reach = h(A)[a] + h(B)[a], d = c(B)[a] + B.o[a] - c(A)[a] - A.o[a], pen = reach + gap - Math.abs(d); if (pen <= gap * 0.05) { clear = true; break; } const w = pen * (0.4 + pen / (reach + gap)); if (axes.includes(a) && w < cost) { cost = w; best = [a, pen, d || c(B)[a] - c(A)[a] || 1]; } }
+        if (clear || !best) continue; hit = true; const m = Math.sign(best[2]) * best[1] / 2; A.o[best[0]] -= m; B.o[best[0]] += m;
+      } if (!hit) break; }
+  }
+  const out = new THREE.Box3(); for (const q of L) out.union(q.b.clone().translate(q.o)); const n = out.getCenter(new V3()), z = out.getSize(new V3()), fix = new V3(mid.x - n.x, all.min.y - out.min.y, mid.z - n.z);
+  for (const q of L) off[q.n] = q.o.add(fix).toArray(); current.off = off; current.shrink = Math.min(1, 0.46 / (Math.max(z.x, z.y, z.z) * current.k));
+}
 
 /* ---------- library: search and categories ---------- */
 let shown = [], category = '';
@@ -366,20 +392,21 @@ function update(dt) {
     cut = on ? (cut < current.height + 0.03 ? Math.max(cut, 0) + rate * dt : 1000) : Math.max(0, Math.min(cut, current.height + 0.03) - rate * 1.4 * dt);
     if (!on && cut <= 0.0001) { cut = -1; free.position.set(0, 0, 0); free.quaternion.identity(); free.scale.setScalar(1); }
     if (def.timeline) {
-      if (on && ctx.playing) seek(ctx.time + dt * (s.speed ?? 1)); ctx.progress = ctx.time / def.timeline.duration;
+      if (on && ctx.playing && current.apart < 1) seek(ctx.time + dt * (s.speed ?? 1)); ctx.progress = ctx.time / def.timeline.duration;
       timeRing.geometry.setDrawRange(0, 6 * Math.round(RING * ctx.progress)); if (document.activeElement !== $('time')) $('time').value = ctx.progress;
     } timeRing.visible = !!def.timeline && on;
     shared.uCut.value = cut; modelRoot.visible = cut > 0; beamMat.uniforms.uOn.value += ((on ? 1 : 0.35) - beamMat.uniforms.uOn.value) * ease; nameTag.visible = !on && cut < 0;
-    if (on || cut > 0) def.tick?.(ctx);
+    if ((on || cut > 0) && current.apart < 1) def.tick?.(ctx);
+    const z = modelRoot.scale.x / current.k, zz = z + ((current.apart === 1 ? current.shrink : 1) - z) * ease; modelRoot.scale.setScalar(current.k * zz); modelRoot.position.set(current.root.x * zz, 0.05 + (current.root.y - 0.05) * zz, current.root.z * zz);
     const focus = s.focus || [];
     for (const p of Object.values(ctx.parts)) {
       const f = focus.includes(p.name) ? 1 : 0, u = p.mats.own; u.uFocus.value += (f - u.uFocus.value) * ease; u.uFade.value += ((focus.length && !f ? 1 : 0) - u.uFade.value) * ease;
       u.uGlass.value += ((s.glass ? 1 : 0) - u.uGlass.value) * ease; u.uSel.value += ((p === selected ? 1 : 0) - u.uSel.value) * ease; const solid = u.uFocus.value > 0.5 && !s.glass; p.mats.mesh.depthWrite = solid; for (const m of p.meshes) m.renderOrder = solid ? 1 : 2;
-      p.pivot.visible = !(s.hide || []).includes(p.name);
-      if (!p.held && !p.moved) { const e = s.explode?.[p.name]; tmp.copy(p.home); if (e) tmp.add(tmpV(e)); p.pivot.position.lerp(tmp, ease); p.pivot.quaternion.slerp(IDQ, ease); p.pivot.scale.lerp(one, ease); }
+      p.pivot.visible = !(s.hide || []).includes(p.name) && !(current.apart === 1 && p.object.userData.noSelect);
+      if (!p.held && !p.moved) { const e = current.apart === 1 ? current.off[p.name] : current.apart ? null : s.explode?.[p.name]; tmp.copy(p.home); if (e) tmp.add(tmpV(e)); p.pivot.position.lerp(tmp, ease); p.pivot.quaternion.slerp(IDQ, ease); p.pivot.scale.lerp(one, ease); }
     }
   }
-  updateHands(dt); stage.updateMatrixWorld(true); shared.uStageInv.value.copy(free.matrixWorld).invert();
+  updateHands(dt); updateBoard(dt); stage.updateMatrixWorld(true); shared.uStageInv.value.copy(free.matrixWorld).invert();
   for (const { d, sp } of labels) {
     const p = current.ctx.parts[d.part]; sp.setText(typeof d.text === 'function' ? d.text(current.ctx) : d.text); sp.visible = cut > current.height;
     if (p) { p.local.getCenter(sp.position); sp.position.y = p.local.max.y; p.pivot.localToWorld(sp.position); stage.worldToLocal(sp.position); sp.position.y += 0.03; } else { stage.worldToLocal(free.localToWorld(sp.position.set(0, current.height, 0))); sp.position.y += 0.05; }
@@ -419,6 +446,10 @@ function partAt(p) {
 }
 function begin(h) {
   const m = handM(h, h.p0, h.q0), o = inputs[1 - h.i], on = current && current.ctx.step >= 0; h.travel = 0; h.at = partAt(h.p0);
+  if (clock - (h.poked ?? -9) < 0.6) { h.mode = 'used'; return; }
+  const u = uiAt(h, h.p0); if (u && (u.near || !(h.at || h.p0.distanceTo(stage.position) < 0.12)) && !(hidden && chip.m.material.opacity < 0.3)) {
+    if (u.b) { h.mode = 'ui'; h.btn = u.b; } else { h.mode = 'panel'; board.updateWorldMatrix(true, false); h.rel = m.invert().multiply(board.matrixWorld); } return;
+  }
   renderer.xr.getCamera().getWorldQuaternion(tmpQ); h.right = new V3(1, 0, 0).applyQuaternion(tmpQ).setY(0).normalize();
   if (on && o.down && !o.wait && (o.mode === 'air' || o.mode === 'move')) {
     h.mode = o.mode = 'two'; handPose(o, o.p0, o.q0); const obj = target(); obj.updateWorldMatrix(true, false); const [a, b] = inputs;
@@ -431,6 +462,7 @@ function release(h, lost) {
   if (!h.down) return; h.down = false; h.wait = 0; const o = inputs[1 - h.i], tap = !lost && clock - h.t0 <= 0.6 && h.travel <= 0.03;
   for (const p of Object.values(current?.ctx.parts || {})) p.held = false;
   if (h.mode === 'two') { two = null; o.mode = 'used'; return; }
+  if (h.mode === 'ui') { if (!lost && h.travel < 0.05) fire(h.btn); return; }
   if (h.mode === 'move') { if (tap) { selected = selected && distTo(selected, h.p0) <= 0.04 ? null : h.at; beep(selected ? 620 : 440, selected ? 820 : 330, 0.07); } return; }
   if (h.mode !== 'air' || !tap || clock - lastStep < 0.7) return;
   lastStep = clock; const idle = !current || current.ctx.step < 0;
@@ -451,6 +483,7 @@ function updateHands() {
     if (!h.down) continue; if (h.wait) { if (--h.wait === 0) begin(h); continue; } handPose(h, hp, hq); h.travel = Math.max(h.travel, hp.distanceTo(h.p0));
     if (h.mode === 'air' && h.side === 'left' && Math.abs(hp.y - h.p0.y) > 0.05) h.mode = 'dim';
     if (h.mode === 'dim') dimMat.opacity = Math.min(0.85, Math.max(0, h.dim0 + (h.p0.y - hp.y) * 2.5));
+    if (h.mode === 'panel' && h.travel > 0.012) setWorld(board, hm.compose(hp, hq, one).multiply(h.rel));
     if (h.mode === 'stage') stage.position.copy(h.s0).add(hp).sub(h.p0);
     if (h.mode === 'move' && h.travel > 0.012) setWorld(h.obj, hm.compose(hp, hq, one).multiply(h.rel));
     if (current?.def.timeline && h.side !== 'left' && (h.mode === 'air' || h.mode === 'scrub')) {
@@ -466,18 +499,80 @@ function updateHands() {
   }
 }
 
+/* ---------- the control panel, in the headset only ---------- */
+// Drawn once per change on a canvas; hover and pointer dots are separate meshes, so pointing costs nothing.
+const PX = 900, PM = 0.32 / PX, board = new THREE.Group(); board.visible = false; board.rotation.order = 'YXZ'; stage.add(board);
+function sheet(W, H) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W * PM, H * PM), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.renderOrder = 7; board.add(m); return { m, cv, g: cv.getContext('2d'), W, H, buttons: [] };
+}
+let main = null, mainKey = '', hidden = false, lastUI = -1; const chip = sheet(330, 120);
+const lightAt = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: C.edge, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })); lightAt.renderOrder = 8; lightAt.visible = false; board.add(lightAt);
+const pen = (g, size, color, weight = 500) => { g.font = `${weight} ${size}px Alexandria,system-ui,Tahoma,sans-serif`; g.fillStyle = color; g.direction = 'rtl'; g.textBaseline = 'middle'; };
+function backing(q) { const g = q.g, l = g.createLinearGradient(0, 0, 0, q.H); g.clearRect(0, 0, q.W, q.H); l.addColorStop(0, 'rgba(2,12,24,.8)'); l.addColorStop(0.6, 'rgba(4,28,53,.86)'); l.addColorStop(1, 'rgba(18,66,114,.92)'); g.fillStyle = l; g.fillRect(0, 0, q.W, q.H); g.fillStyle = C.edge; g.fillRect(0, q.H - 6, q.W, 6); }
+function litButton(q, x, y, w, h, text, act, rgb = '55,138,221') {
+  const g = q.g, l = g.createLinearGradient(0, y + h, 0, y); l.addColorStop(0, `rgba(${rgb},.75)`); l.addColorStop(1, `rgba(${rgb},.16)`); g.fillStyle = l; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w - 14, y + h); g.lineTo(x + 14, y + h); g.fill();
+  g.fillStyle = `rgb(${rgb})`; g.fillRect(x + 14, y + h - 5, w - 28, 5); pen(g, 40, '#fff', 600); g.textAlign = 'center'; g.fillText(text, x + w / 2, y + h / 2); q.buttons.push({ x, y, w, h, act });
+}
+function wrap(g, text, max) { const out = ['']; for (const w of text.split(' ')) { const t = out.at(-1) ? out.at(-1) + ' ' + w : w; if (g.measureText(t).width > max && out.at(-1)) out.push(w); else out[out.length - 1] = t; } return out; }
+function drawBoard() {
+  if (!current) return; const { def, ctx, entry } = current, open = isApart(), key = [entry.id, ctx.step, open].join(); if (key === mainKey) return; mainKey = key;
+  const n = def.steps.length, ROW = 106, TOP = 104, H = TOP + n * ROW + 24 + 118 + 20 + 108 + 40;
+  if (!main || main.H !== H) { if (main) { board.remove(main.m); main.m.geometry.dispose(); main.m.material.map.dispose(); main.m.material.dispose(); } main = sheet(PX, H); }
+  const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 38, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار مرحلة عشان تبدأ' : 'المراحل', PX - 40, 58);
+  def.steps.forEach((s, i) => {
+    const y = TOP + i * ROW, on = i === ctx.step; if (on) { g.fillStyle = 'rgba(239,159,39,.2)'; g.fillRect(24, y + 4, PX - 48, ROW - 8); g.fillStyle = C.focus; g.fillRect(PX - 32, y + 4, 8, ROW - 8); }
+    pen(g, 46, on ? C.focus : C.edge, 700); g.textAlign = 'center'; g.fillText(String(i + 1), PX - 78, y + ROW / 2); let size = 35, l; do { pen(g, size, on ? '#fff' : '#cfe2f5', on ? 600 : 400); l = wrap(g, s.say || '', PX - 175); size -= 2; } while (l.length > 2 && size > 24);
+    g.textAlign = 'right'; l.forEach((t, k) => g.fillText(t, PX - 128, y + ROW / 2 + (k - (l.length - 1) / 2) * 44)); q.buttons.push({ x: 24, y, w: PX - 48, h: ROW, act: () => goto(i) });
+  });
+  let y = TOP + n * ROW + 24; litButton(q, 40, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
+  litButton(q, PX / 2 + 10, y, PX / 2 - 50, 108, 'رجوع للموقع', leave); litButton(q, 40, y, PX / 2 - 50, 108, 'إخفاء اللوحة', () => { hidden = true; }); q.m.material.map.needsUpdate = true;
+  chip.m.position.y = -(H - chip.H) / 2 * PM;
+}
+backing(chip); litButton(chip, 0, 0, chip.W, chip.H, 'اللوحة', () => { hidden = false; }); chip.m.material.opacity = 0;
+const leave = () => { beep(700, 300, 0.2); renderer.xr.getSession()?.end(); };
+const sheetNow = () => hidden ? chip : main, uiP = new V3(), uiD = new V3(), uiI = new M4();
+/** What a hand is on: near (touching) or by its ray. b is the button there, or null on the bare panel. */
+function uiAt(h, p) {
+  const q = sheetNow(); if (!board.visible || !q) return null; q.m.updateWorldMatrix(true, false); uiI.copy(q.m.matrixWorld).invert();
+  const find = (x, y) => { const u = x / PM + q.W / 2, v = q.H / 2 - y / PM; if (u < 0 || v < 0 || u > q.W || v > q.H) return null; return { q, x, y, b: q.buttons.find(b => u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h) || null }; };
+  uiP.copy(p).applyMatrix4(uiI); if (Math.abs(uiP.z) < 0.045) { const r = find(uiP.x, uiP.y); if (r) return { ...r, near: true }; }
+  h.ctrl.updateWorldMatrix(true, false); uiP.setFromMatrixPosition(h.ctrl.matrixWorld).applyMatrix4(uiI); uiD.set(0, 0, -1).transformDirection(h.ctrl.matrixWorld).transformDirection(uiI);
+  if (uiP.z <= 0 || uiD.z > -0.05) return null; const t = -uiP.z / uiD.z; // a hand close to the panel touches it; its ray only counts from further away, so air gestures beside the panel still work
+  return t > 2 || (h.isHand && t < 0.24) ? null : find(uiP.x + uiD.x * t, uiP.y + uiD.y * t);
+}
+function fire(b) { if (clock - lastUI < 0.35) return; lastUI = clock; beep(620, 820, 0.06); b.act(); }
+const tip = new V3();
+function updateBoard(dt) {
+  board.visible = renderer.xr.isPresenting && !!current; if (!board.visible) return; drawBoard(); main.m.visible = !hidden; const q = sheetNow(); let hot = null, close = false;
+  for (const h of inputs) {
+    h.dot.visible = false; if (!h.side) continue; handPose(h, tip, tmpQ); const u = h.wait || h.mode === 'move' && h.down || h.mode === 'two' && h.down ? null : uiAt(h, tip);
+    if (hidden) { chip.m.getWorldPosition(uiD); if (tip.distanceTo(uiD) < 0.17 || u) close = true; }
+    if (u) { if (u.b) hot = u.b; if (!u.near) { h.dot.visible = !hidden || chip.m.material.opacity > 0.5; h.dot.position.set(u.x + u.q.m.position.x, u.y + u.q.m.position.y, 0.002); } }
+    const j = h.isHand && h.hand.joints['index-finger-tip']; if (!j) { h.z = null; continue; }
+    // a fingertip pushed through a button presses it
+    j.getWorldPosition(tip).applyMatrix4(uiI.copy(q.m.matrixWorld).invert()); const x = tip.x / PM + q.W / 2, y = q.H / 2 - tip.y / PM, b = q.buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h), z = tip.z - 0.006;
+    if (b && z < 0.05 && z > -0.04) hot = b; if (b && h.z != null && h.z > 0 && z <= 0 && z > -0.05 && !(hidden && chip.m.material.opacity < 0.3)) { h.poked = clock; fire(b); } h.z = z;
+  }
+  chip.m.material.opacity += ((hidden && close ? 1 : 0) - chip.m.material.opacity) * (1 - Math.exp(-dt * 10)); chip.m.visible = hidden && chip.m.material.opacity > 0.02;
+  lightAt.visible = !!hot && q === sheetNow() && (!hidden || close); if (lightAt.visible) { lightAt.scale.set(hot.w * PM, hot.h * PM, 1); lightAt.position.set(q.m.position.x + (hot.x + hot.w / 2 - q.W / 2) * PM, q.m.position.y + (q.H / 2 - hot.y - hot.h / 2) * PM, 0.001); }
+}
+for (const h of inputs) { h.dot = new THREE.Mesh(new THREE.RingGeometry(0.003, 0.0055, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false })); h.dot.renderOrder = 9; h.dot.visible = false; board.add(h.dot); }
+
 /* ---------- mixed reality session ---------- */
 let needPlace = false;
 async function enter() {
   audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
   const session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] });
   renderer.xr.setFramebufferScaleFactor(Number(params.get('q')) || 1.2); await renderer.xr.setSession(session);
-  scene.background = null; dome.visible = true; plate.visible = false; needPlace = true; goto(-1, true);
+  scene.background = null; dome.visible = true; plate.visible = false; needPlace = true; hidden = false; goto(-1, true);
   session.addEventListener('end', () => { scene.background = DESK_BG; dome.visible = false; plate.visible = true; seen = ''; stage.position.set(0, 0.9, 0); stage.rotation.set(0, 0, 0); stage.scale.setScalar(1); for (const h of inputs) { h.down = false; h.occ.count = 0; } two = null; resize(); frameDesktop(); goto(0, true); });
 }
 function place(frame) {
   const pose = frame.getViewerPose(renderer.xr.getReferenceSpace()); if (!pose) return; const { position: p, orientation: o } = pose.transform; const f = new V3(0, 0, -1).applyQuaternion(new Q(o.x, o.y, o.z, o.w)); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
   stage.position.set(p.x + f.x * 0.55, p.y - 0.45, p.z + f.z * 0.55); stage.rotation.y = Math.atan2(-f.x, -f.z); needPlace = false;
+  // the panel starts on the left of the model, within reach, facing the eyes
+  board.position.set(-0.36, 0.27, 0.03); board.scale.setScalar(1); stage.updateMatrixWorld(true); board.lookAt(p.x, p.y, p.z);
 }
 let lastT = 0;
 function loop(t, frame) {
@@ -503,7 +598,7 @@ $('enter').disabled = $('enter').hidden = !ok || !library.length; $('noxr').hidd
 window.__mr = {
   goto, next, prev, loadModel, enter, stage, free, seek, get selected() { return selected; }, inputs, dimMat, renderer, startLoop: () => renderer.setAnimationLoop(loop),
   get current() { return current; }, get library() { return library; }, get shown() { return shown.map(m => m.id); }, get cut() { return cut; },
-  strip, look, draw, eye, route,
+  strip, look, draw, eye, route, toggleApart, board, get main() { return main; }, get chip() { return chip; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
   frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) { look(1 / 30); update(1 / 30); } orbit.update(); return draw(); },
 };
 window.__ready = true;

@@ -1,10 +1,10 @@
 {
-  "engine": 5,
+  "engine": 6,
   "models": [
     {
       "id": "value-stream-map",
       "title": "ليه شغل 3 دقايق بياخد 24 يوم؟",
-      "version": 1,
+      "version": 2,
       "category": "هندسة صناعية",
       "tags": [
         "VSM",
@@ -50,12 +50,12 @@
         }
       ],
       "timeline": false,
-      "strip": 1
+      "strip": 2
     },
     {
       "id": "steam-turbine",
       "title": "ليه ريش التربينة بتكبر كل ما البخار يمشي؟",
-      "version": 1,
+      "version": 2,
       "category": "محركات",
       "tags": [
         "تربينة",
@@ -89,12 +89,12 @@
         }
       ],
       "timeline": false,
-      "strip": 1
+      "strip": 2
     },
     {
       "id": "gears",
       "title": "ليه الترس الصغير أسرع؟",
-      "version": 1,
+      "version": 2,
       "category": "ميكانيكا",
       "tags": [
         "gear",
@@ -117,12 +117,12 @@
         }
       ],
       "timeline": false,
-      "strip": 1
+      "strip": 2
     },
     {
       "id": "piston",
       "title": "إزاي المكبس بيلف عمود الكرنك؟",
-      "version": 1,
+      "version": 2,
       "category": "محركات",
       "tags": [
         "piston",
@@ -150,12 +150,12 @@
         }
       ],
       "timeline": true,
-      "strip": 1
+      "strip": 2
     },
     {
       "id": "venturi",
       "title": "ليه المية بتسرع في الماسورة الضيقة؟",
-      "version": 1,
+      "version": 2,
       "category": "موائع",
       "tags": [
         "فنشوري",
@@ -179,7 +179,7 @@
         }
       ],
       "timeline": false,
-      "strip": 1
+      "strip": 2
     }
   ]
 }

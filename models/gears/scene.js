@@ -24,6 +24,7 @@ export default {
     }
     ctx.part('stand', stand);
   },
+  apart: { big: [-6, 0, 30], small: [12, 0, 44], stand: [0, 0, 0] },
   steps: [
     { say: 'الاتنين لازقين في بعض. ليه الصغير أسرع؟' },
     { say: 'كل سن هنا بيزق سن واحد هناك.', focus: ['small'], pace: 0.35 },
