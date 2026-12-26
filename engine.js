@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 8;
+export const ENGINE_VERSION = 9;
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -249,7 +249,7 @@ async function loadModel(id) {
     for (const p of Object.values(ctx.parts)) { p.local = boxIn(p.object, p.pivot); if (!p.object.userData.ignoreSize) box.union(boxIn(p.object, modelRoot)); }
     const size = box.getSize(new V3()), k = (def.size || 0.3) / Math.max(size.x, size.y, size.z), c = box.getCenter(new V3());
     modelRoot.scale.setScalar(k); modelRoot.position.set(-c.x * k, 0.05 - box.min.y * k, -c.z * k);
-    current = { def, ctx, entry, height: 0.05 + size.y * k, width: size.x * k, k, root: modelRoot.position.clone(), apart: 0, off: null, shrink: 1 }; frameDesktop(); nameTag.setText(def.title); setTitle('title', def.title); if (!renderer.xr.isPresenting) cut = 0;
+    current = { def, ctx, entry, height: 0.05 + size.y * k, width: size.x * k, k, mid: c.clone(), tall: size.y * k, span: Math.max(size.x, size.y, size.z), eye: { yaw: 0, pitch: 0, zoom: 1, at: c.clone() }, apart: 0, off: null, shrink: 1 }; frameDesktop(); nameTag.setText(def.title); setTitle('title', def.title); if (!renderer.xr.isPresenting) cut = 0;
     history.replaceState(null, '', location.pathname + location.search + '#' + entry.id); goto(renderer.xr.isPresenting ? -1 : 0, true);
   } catch (e) { console.error('MODEL_ERROR ' + entry.id + ': ' + (e.stack || e)); failed = true; $('say').textContent = 'الفكرة دي فيها خطأ وماتحملتش. ارجع للمكتبة واختار غيرها.'; }
 }
@@ -270,7 +270,7 @@ function goto(i, quiet) {
   for (const p of Object.values(ctx.parts)) p.moved = false; selected = ctx.parts[s.select] || null;
   if (def.timeline) { ctx.playing = true; if (s.time || i <= 0) ctx.time = s.time ? s.time[0] : 0; } $('tl').hidden = !def.timeline;
   for (const d of s.labels || []) { const sp = makeLabel(d.color); if (d.size) sp.setSize(d.size); overlay.add(sp); labels.push({ d, sp }); }
-  $('say').textContent = i < 0 ? '' : s.say || ''; $('dots').replaceChildren(...def.steps.map((_, k) => { const d = el('button', k === i ? 'on' : ''); d.ariaLabel = `خطوة ${k + 1}`; if (k === i) d.ariaCurrent = 'step'; d.onclick = () => goto(k); return d; })); $('count').textContent = i < 0 ? '' : `خطوة ${i + 1} من ${n}`; def.onStep?.(ctx, i);
+  $('say').textContent = i < 0 ? '' : s.say || ''; $('dots').replaceChildren(...def.steps.map((_, k) => { const d = el('button', k === i ? 'on' : ''); d.ariaLabel = `خطوة ${k + 1}`; if (k === i) d.ariaCurrent = 'step'; d.onclick = () => goto(k); return d; })); $('count').textContent = i < 0 ? '' : `خطوة ${i + 1} من ${n}`; def.onStep?.(ctx, i); drawInfo(); drawParts();
   wave(); if (!quiet) (i < 0 ? beep(880, 330, 0.25) : beep());
 }
 const next = () => goto(current ? current.ctx.step + 1 : 0), prev = () => goto(current ? current.ctx.step - 1 : 0);
@@ -279,16 +279,25 @@ const pageStep = d => { if (!current) return; const n = current.def.steps.length
 // Left pinch before starting walks through what the page is showing, so a search or a category also narrows the headset.
 function cycleModel() { const l = shown.length ? shown : library; if (!current) return; const i = l.findIndex(m => m.id === current.entry.id); if (l.length < 2 && i === 0) return; beep(520, 700); loadModel(l[(i + 1) % l.length].id); }
 
+/* ---------- what a part is for, and why it has that shape ---------- */
+// A model may explain its parts: info: { part: { name, use, why } }, or info: { part: 'otherPart' } when two parts share one text.
+// The text follows the part held by the user, then step.about, then the first focused part. Steps may carry a short tag for the list of parts.
+const infoOf = n => { const i = current?.def.info?.[n]; return typeof i === 'string' ? infoOf(i) : i; };
+function infoNow() { if (!current?.def.info || current.ctx.step < 0) return null; const s = current.def.steps[current.ctx.step]; return (selected && infoOf(selected.name)) || infoOf(s.about) || infoOf(s.focus?.[0]) || null; }
+const INFO = [['use', 'فايدته'], ['why', 'ليه شكله كده']];
+function drawInfo() { const i = infoNow(); $('info').hidden = !i; if (i) $('info').replaceChildren(...INFO.filter(([k]) => i[k]).flatMap(([k, t]) => [el('dt', '', t), el('dd', '', i[k])])); }
+function drawParts() { const { def, ctx } = current, on = def.steps.some(s => s.tag); $('parts').hidden = !on; $('dots').classList.toggle('many', def.steps.length > 10); if (on) $('partlist').replaceChildren(...def.steps.map((s, i) => { const b = el('button', 'lit', s.tag || String(i + 1)); if (i === ctx.step) b.ariaCurrent = 'step'; b.onclick = () => { $('partsdlg').close(); goto(i); }; return b; })); }
+
 /* ---------- take apart, put together ---------- */
 // A model may say how it comes apart: apart: { name: [x,y,z] } in its own units, or an axis 'x' | 'y' | 'z'.
-// Otherwise parts are pushed away from the centre until none of them overlap.
-const isApart = () => !!current && (current.apart === 1 || (current.apart === 0 && (!!current.def.steps[current.ctx.step]?.explode || Object.values(current.ctx.parts).some(p => p.moved))));
+// apartAll: true also brings back the parts that the step hides. Otherwise parts are pushed away from the centre until none of them overlap.
+const isApart = () => !!current && (current.apart === 1 || (current.apart === 0 && ((!current.def.apartAll && !!current.def.steps[current.ctx.step]?.explode) || Object.values(current.ctx.parts).some(p => p.moved))));
 function toggleApart() {
   if (!current) return; if (current.ctx.step < 0) goto(0, true); const open = !isApart(), parts = Object.values(current.ctx.parts); if (open) planApart(); current.apart = open ? 1 : -1;
   for (const p of parts) p.moved = false; selected = null; wave(); beep(open ? 420 : 760, open ? 840 : 380, 0.16);
 }
 function planApart() {
-  const how = current.def.apart, hide = current.def.steps[current.ctx.step]?.hide || [], all = new THREE.Box3(), off = {}, L = [];
+  const how = current.def.apart, hide = current.def.apartAll ? [] : current.def.steps[current.ctx.step]?.hide || [], all = new THREE.Box3(), off = {}, L = [];
   for (const p of Object.values(current.ctx.parts)) { if (p.object.userData.noSelect || hide.includes(p.name)) continue; const b = boxIn(p.object, p.pivot).translate(p.home), o = Array.isArray(how?.[p.name]) ? new V3(...how[p.name]) : new V3(); L.push({ n: p.name, b, o }); all.union(b); }
   const mid = all.getCenter(new V3()), size = all.getSize(new V3()), gap = Math.max(size.x, size.y, size.z) * 0.07, axes = typeof how === 'string' ? [how] : ['x', 'y', 'z'];
   if (!how || typeof how === 'string') {
@@ -346,7 +355,7 @@ function land() {
   f.animate([{ transform: f.style.transform, opacity: 1 }, { opacity: 0.9, offset: 0.6 }, { transform: `translate(${x}px,${y}px) scale(${k})`, opacity: 0 }], { duration: 560, easing: 'cubic-bezier(.3,.7,.2,1)' }).finished.finally(() => f.remove());
 }
 addEventListener('keydown', e => { if (e.key === 'Escape' && !atHome() && !document.querySelector('dialog[open]')) goHome(); });
-for (const [b, d] of [['srcbox', 'srcdlg'], ['helpbtn', 'helpdlg']]) { $(b).onclick = () => $(d).showModal(); $(d).onclick = e => { if (e.target === $(d) || 'close' in e.target.dataset) $(d).close(); }; }
+for (const [b, d] of [['srcbox', 'srcdlg'], ['helpbtn', 'helpdlg'], ['parts', 'partsdlg']]) { $(b).onclick = () => $(d).showModal(); $(d).onclick = e => { if (e.target === $(d) || 'close' in e.target.dataset) $(d).close(); }; }
 
 /* ---------- page look: depth, viewing angle, glow ---------- */
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SLICES = 9, VIEWS = 24, ARC = 1.75;
@@ -398,7 +407,21 @@ function strip(px = 256) {
 }
 function drawSources(entry) { $('src').replaceChildren(); const l = entry.sources || []; $('srcbox').hidden = !l.length; for (const x of l) { const li = el('li'), a = el('a', '', x.title); a.href = x.url; a.target = '_blank'; a.rel = 'noopener'; li.append(a, el('span', '', x.used)); $('src').append(li); } }
 
+/* ---------- the angle and size a step asks for ---------- */
+// view: { yaw, pitch, fit, at } : turn in radians; fit 1 brings the focused parts to the size of the whole model (at most maxZoom); at is a point in model units to centre on.
+const aimBox = new THREE.Box3(), aimE = new THREE.Euler(0, 0, 0, 'XYZ'), aimP = new V3();
+function facePart(s, dt) {
+  const c = current, e = c.eye, v = c.apart === 1 || c.ctx.step < 0 ? null : s.view, ease = 1 - Math.exp(-dt * 3.2); let zoom = 1; aimP.copy(c.mid);
+  if (v?.fit) {
+    aimBox.makeEmpty(); for (const n of s.focus || []) { const p = c.ctx.parts[n]; if (p) aimBox.union(tmpBox.copy(p.local).translate(p.home).translate(tmpV(s.explode?.[n] || [0, 0, 0]))); }
+    if (!aimBox.isEmpty()) { aimBox.getSize(tmp); zoom = Math.min(v.maxZoom || 1.7, v.fit * c.span / Math.max(tmp.x, tmp.y, tmp.z)); aimBox.getCenter(aimP); }
+  } if (v?.at) aimP.set(...v.at); if (v?.zoom) zoom = v.zoom;
+  e.yaw += ((v?.yaw || 0) - e.yaw) * ease; e.pitch += ((v?.pitch || 0) - e.pitch) * ease; e.zoom += (zoom - e.zoom) * ease; e.at.lerp(aimP, ease); c.small = (c.small ?? 1) + ((c.apart === 1 ? c.shrink : 1) - (c.small ?? 1)) * (1 - Math.exp(-dt * 6));
+  const k = c.k * c.small * e.zoom; modelRoot.rotation.copy(aimE.set(e.pitch, e.yaw, 0)); modelRoot.scale.setScalar(k); modelRoot.position.copy(e.at).multiplyScalar(-k).applyEuler(aimE); modelRoot.position.y += 0.05 + c.tall * c.small / 2;
+}
+
 /* ---------- frame update ---------- */
+const tmpBox = new THREE.Box3();
 const tmp = new V3(), tmpQ = new Q(), IDQ = new Q(); let clock = 0;
 function update(dt) {
   dt = Math.min(dt, 0.1); clock += dt; shared.uTime.value = clock; ringB.rotation.z = clock * 0.8; livePlate(dt);
@@ -413,12 +436,12 @@ function update(dt) {
     } timeRing.visible = !!def.timeline && on;
     shared.uCut.value = cut; modelRoot.visible = cut > 0; beamMat.uniforms.uOn.value += ((on ? 1 : 0.35) - beamMat.uniforms.uOn.value) * ease; nameTag.visible = !on && cut < 0;
     if ((on || cut > 0) && current.apart < 1) def.tick?.(ctx);
-    const z = modelRoot.scale.x / current.k, zz = z + ((current.apart === 1 ? current.shrink : 1) - z) * ease; modelRoot.scale.setScalar(current.k * zz); modelRoot.position.set(current.root.x * zz, 0.05 + (current.root.y - 0.05) * zz, current.root.z * zz);
+    facePart(s, dt);
     const focus = s.focus || [];
     for (const p of Object.values(ctx.parts)) {
       const f = focus.includes(p.name) ? 1 : 0, u = p.mats.own; u.uFocus.value += (f - u.uFocus.value) * ease; u.uFade.value += ((focus.length && !f ? 1 : 0) - u.uFade.value) * ease;
       u.uGlass.value += ((s.glass ? 1 : 0) - u.uGlass.value) * ease; u.uSel.value += ((p === selected ? 1 : 0) - u.uSel.value) * ease; const solid = u.uFocus.value > 0.5 && !s.glass; p.mats.mesh.depthWrite = solid; for (const m of p.meshes) m.renderOrder = solid ? 1 : 2;
-      p.pivot.visible = !(s.hide || []).includes(p.name) && !(current.apart === 1 && p.object.userData.noSelect);
+      p.pivot.visible = (current.apart === 1 && def.apartAll || !(s.hide || []).includes(p.name)) && !(current.apart === 1 && p.object.userData.noSelect);
       if (!p.held && !p.moved) { const e = current.apart === 1 ? current.off[p.name] : current.apart ? null : s.explode?.[p.name]; tmp.copy(p.home); if (e) tmp.add(tmpV(e)); p.pivot.position.lerp(tmp, ease); p.pivot.quaternion.slerp(IDQ, ease); p.pivot.scale.lerp(one, ease); }
     }
   }
@@ -536,7 +559,7 @@ function litButton(q, x, y, w, h, text, act, rgb = '55,138,221') {
 }
 function wrap(g, text, max) { const out = ['']; for (const w of text.split(' ')) { const t = out.at(-1) ? out.at(-1) + ' ' + w : w; if (g.measureText(t).width > max && out.at(-1)) out.push(w); else out[out.length - 1] = t; } return out; }
 function drawBoard() {
-  if (!current) return; const { def, ctx, entry } = current, open = isApart(), key = [entry.id, ctx.step, open].join(); if (key === mainKey) return; mainKey = key;
+  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
   const n = def.steps.length, ROW = 106, TOP = 104, H = TOP + n * ROW + 24 + 118 + 20 + 108 + 40;
   if (!main || main.H !== H) { if (main) { board.remove(main.m); main.m.geometry.dispose(); main.m.material.map.dispose(); main.m.material.dispose(); } main = sheet(PX, H); }
   const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 38, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار مرحلة عشان تبدأ' : 'المراحل', PX - 40, 58);
@@ -546,6 +569,23 @@ function drawBoard() {
     g.textAlign = 'right'; l.forEach((t, k) => g.fillText(t, PX - 128, y + ROW / 2 + (k - (l.length - 1) / 2) * 44)); q.buttons.push({ x: 24, y, w: PX - 48, h: ROW, act: () => goto(i) });
   });
   let y = TOP + n * ROW + 24; litButton(q, 40, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
+  litButton(q, PX / 2 + 10, y, PX / 2 - 50, 108, 'رجوع للموقع', leave); litButton(q, 40, y, PX / 2 - 50, 108, 'إخفاء اللوحة', () => showBoard(false)); q.m.material.map.needsUpdate = true;
+}
+// Models that explain their parts have many steps: a grid of short names, then the text of the part in hand.
+function drawInfoBoard(info, open) {
+  const { def, ctx } = current, n = def.steps.length, COLS = 4, CW = (PX - 48) / COLS, CH = 80, TOP = 92, rows = Math.ceil(n / COLS), CARD = TOP + rows * CH + 14, H = CARD + 500 + 118 + 20 + 108 + 40;
+  if (!main || main.H !== H) { if (main) { board.remove(main.m); main.m.geometry.dispose(); main.m.material.map.dispose(); main.m.material.dispose(); } main = sheet(PX, H); }
+  const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 36, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار جزء عشان تبدأ' : 'الأجزاء', PX - 40, 50);
+  def.steps.forEach((s, i) => {
+    const x = PX - 24 - (i % COLS + 1) * CW, y = TOP + Math.floor(i / COLS) * CH, on = i === ctx.step; if (on) { g.fillStyle = 'rgba(239,159,39,.24)'; g.fillRect(x + 4, y + 4, CW - 8, CH - 8); } g.fillStyle = on ? C.focus : 'rgba(55,138,221,.7)'; g.fillRect(x + 12, y + CH - 8, CW - 24, on ? 5 : 2);
+    let size = 31; const t = s.tag || String(i + 1); do { pen(g, size, on ? '#fff' : '#cfe2f5', on ? 600 : 400); size -= 1; } while (g.measureText(t).width > CW - 20 && size > 18); g.textAlign = 'center'; g.fillText(t, x + CW / 2, y + CH / 2 - 2); q.buttons.push({ x, y, w: CW, h: CH, act: () => goto(i) });
+  });
+  let y = CARD + 34; g.textAlign = 'right'; const say = def.steps[ctx.step]?.say;
+  if (info) {
+    pen(g, 40, C.focus, 700); g.textAlign = 'right'; g.fillText(info.name, PX - 40, y); let size = 33, L; do { size -= 1; pen(g, size, '#fff', 400); L = INFO.filter(([k]) => info[k]).map(([k, t]) => [t, wrap(g, info[k], PX - 80)]); } while (L.reduce((a, [, l]) => a + l.length * size * 1.42 + size * 1.7, 0) > 430 && size > 20);
+    y += 48; for (const [t, l] of L) { pen(g, size - 2, C.edge, 600); g.textAlign = 'right'; g.fillText(t, PX - 40, y); y += size * 1.45; pen(g, size, '#fff', 400); for (const x of l) { g.fillText(x, PX - 40, y); y += size * 1.42; } y += size * 0.35; }
+  } else if (say) { pen(g, 38, '#fff', 500); g.textAlign = 'right'; wrap(g, say, PX - 80).forEach((t, k) => g.fillText(t, PX - 40, y + 10 + k * 54)); }
+  y = CARD + 500; litButton(q, 40, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
   litButton(q, PX / 2 + 10, y, PX / 2 - 50, 108, 'رجوع للموقع', leave); litButton(q, 40, y, PX / 2 - 50, 108, 'إخفاء اللوحة', () => showBoard(false)); q.m.material.map.needsUpdate = true;
 }
 { // a round light under the panel: moves with it, and stays in its place when the panel is hidden
@@ -558,7 +598,7 @@ function showBoard(on, stay) { hidden = !on; if (on && !stay) placeBoard(); if (
 const eyeAt = new V3(), sideV = new V3(), backV = new V3();
 function placeBoard() {
   stage.updateMatrixWorld(true); backV.copy(eyeAt).sub(stage.position).setY(0); if (backV.lengthSq() < 1e-4) backV.set(0, 0, 1); backV.normalize(); sideV.set(-backV.z, 0, backV.x);
-  board.position.copy(stage.position).addScaledVector(sideV, 0.36).addScaledVector(backV, 0.03); board.position.y += 0.29; stage.worldToLocal(board.position); board.scale.setScalar(1); board.lookAt(eyeAt);
+  board.position.copy(stage.position).addScaledVector(sideV, current?.def.info ? 0.52 : 0.36).addScaledVector(backV, 0.03); board.position.y += 0.29; stage.worldToLocal(board.position); board.scale.setScalar(1); board.lookAt(eyeAt);
 }
 function placeKnob() { if (main) knob.m.position.set(0, -main.H / 2 * PM - 0.042, 0.004); knob.m.lookAt(eyeAt); }
 const leave = () => { beep(700, 300, 0.2); renderer.xr.getSession()?.end(); };

@@ -27,7 +27,7 @@ button{cursor:pointer}
 #hud{position:relative;z-index:1;min-height:100svh;display:grid;pointer-events:none;perspective:900px;overflow-x:clip;
   padding:max(10px,env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));
   grid-template:"top" auto "name" auto "focus" minmax(220px,1fr) "text" auto/minmax(0,1fr)}
-#hud button,#hud input,#say{pointer-events:auto}
+#hud button,#hud input,#say,#info{pointer-events:auto}
 #top{grid-area:top;display:flex;align-items:center;gap:4px 20px;padding:0 var(--pad)}
 #back{margin-inline-end:auto}
 #focus{grid-area:focus}
@@ -42,6 +42,13 @@ h1 span+span{position:absolute;inset:0;color:var(--beam);opacity:var(--o);transf
 
 #panel{grid-area:text;padding:0 var(--pad);transform:rotateY(calc(var(--tx)*5deg))}
 #say{margin:0;min-height:3.2em;display:flex;align-items:flex-end;font-size:17px;color:var(--light);max-width:46ch;text-wrap:balance}
+#info{max-width:56ch;margin:2px 0 8px}
+#info dt{margin-top:6px;color:var(--edge);font-size:14px}
+#info dd{color:var(--light);font-size:15px;line-height:1.65}
+#dots.many button::after{inset:auto 1px 21px}
+#partlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:10px;margin-top:8px}
+#partlist button{padding:0 8px;font-size:15px}
+#partlist [aria-current]{--c:239,159,39;font-weight:600}
 #prog{display:flex;align-items:center;gap:14px;color:var(--dim);font-size:14px}
 #dots{display:flex;flex:1;max-width:230px}
 #dots button{flex:1;height:44px;position:relative}
@@ -155,7 +162,8 @@ dd{margin:0;color:var(--edge);font-size:15px}
   <div id="focus"></div>
   <div id="panel">
     <p id="say" aria-live="polite"></p>
-    <div id="prog"><div id="dots" role="group" aria-label="الخطوات"></div><span id="count"></span></div>
+    <dl id="info" hidden></dl>
+    <div id="prog"><div id="dots" role="group" aria-label="الخطوات"></div><span id="count"></span><button class="quiet" id="parts" hidden>كل الأجزاء</button></div>
     <div class="row" id="tl" hidden><button class="lit" id="play">إيقاف</button><input id="time" type="range" min="0" max="1" step="0.001" value="0" aria-label="التايملاين" dir="ltr"></div>
     <div class="row">
       <button class="lit" id="enter" disabled hidden>ادخل Mixed Reality</button>
@@ -165,6 +173,7 @@ dd{margin:0;color:var(--edge);font-size:15px}
   </div>
 </main>
 <dialog id="srcdlg" aria-labelledby="srch"><div class="in"><header><h2 id="srch">المصادر</h2><button class="quiet" data-close>إغلاق</button></header><ul id="src"></ul></div></dialog>
+<dialog id="partsdlg" aria-labelledby="parth"><div class="in"><header><h2 id="parth">كل الأجزاء</h2><button class="quiet" data-close>إغلاق</button></header><div id="partlist"></div></div></dialog>
 <dialog id="helpdlg" aria-labelledby="helph"><div class="in"><header><h2 id="helph">التحكم جوه النظارة</h2><button class="quiet" data-close>إغلاق</button></header>
   <p id="noxr" hidden>افتح اللينك ده من متصفح نظارة Quest عشان تدخل Mixed Reality.</p>
   <dl>
@@ -179,6 +188,6 @@ dd{margin:0;color:var(--edge);font-size:15px}
     <dt>تعتيم الأوضة</dt><dd>شمال في الهوا، ثبت وحرك لفوق أو تحت</dd>
     <dt>التايملاين</dt><dd>يمين في الهوا، ثبت وحرك يمين أو شمال. قرصة سريعة تكمل</dd>
   </dl></div></dialog>
-<script type="module" src="./engine.js?v=8"></script>
+<script type="module" src="./engine.js?v=9"></script>
 </body>
 </html>

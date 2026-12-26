@@ -1,6 +1,68 @@
 {
-  "engine": 8,
+  "engine": 9,
   "models": [
+    {
+      "id": "car-engine",
+      "title": "ليه كل جزء في موتور العربية شكله كده؟",
+      "version": 1,
+      "category": "محركات",
+      "tags": [
+        "موتور",
+        "عربية",
+        "محرك",
+        "تويوتا",
+        "كورولا",
+        "4A-FE",
+        "كرنك",
+        "بستم",
+        "بيل",
+        "شنابر",
+        "صباب",
+        "كامة",
+        "كاتينة",
+        "بوجيه",
+        "مانيفولد",
+        "شكمان",
+        "رشاش",
+        "كارتير",
+        "زيت",
+        "مية",
+        "ترموستات",
+        "حدافة",
+        "دينامو",
+        "جوان",
+        "وش السلندر",
+        "engine",
+        "piston",
+        "crankshaft",
+        "camshaft",
+        "valve"
+      ],
+      "sources": [
+        {
+          "title": "كتيب صيانة Toyota 4A-FE",
+          "url": "https://apps.techcollege.dk/autoqr/vhb/Motor/Toyota%204A-FE%20V%C3%A6rkstedsh%C3%A5ndbog.pdf",
+          "used": "الأقطار والأطوال والخلوصات، ورسمتين القطاع اللي اتقاس منهم مكان وشكل الأجزاء، ورسومات التفكيك ودورة المية والزيت"
+        },
+        {
+          "title": "جداول 4A-F/FE، ToyotaMan",
+          "url": "https://www.toyotaman.ru/en/Carina/T170/power/petrol/tablicy-razmerov-i-regulirovok-dvigatel-mehanika",
+          "used": "درجات فتح وقفل الصبابات، وتأكيد مقاسات الكرنك والسوست"
+        },
+        {
+          "title": "Toyota A engine",
+          "url": "https://en.wikipedia.org/wiki/4AGE",
+          "used": "المشوار 77 مم والسعة 1587 سي سي"
+        },
+        {
+          "title": "بيل 4A-FE من MaXpeedingRods",
+          "url": "https://www.maxpeedingrods.com/product/toyota-corolla-e90-e100-e110-1.6l-4a-fe-122mm-connecting-rod-high-performance-4340-en24-h-beam-conrod.html",
+          "used": "طول البيل 122 مم"
+        }
+      ],
+      "timeline": false,
+      "strip": 1
+    },
     {
       "id": "value-stream-map",
       "title": "ليه شغل 3 دقايق بياخد 24 يوم؟",
