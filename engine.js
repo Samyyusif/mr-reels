@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 12;
+export const ENGINE_VERSION = 13;
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -334,26 +334,29 @@ function cycleModel() { const l = shown.length ? shown : library; if (!current) 
 
 /* ---------- what a part is for, and why it has that shape ---------- */
 // A model may explain its parts: info: { part: { name, use, why } }, or info: { part: 'otherPart' } when two parts share one text.
-// The text follows the part held by the user, then step.about, then the first focused part. Steps may carry a short tag for the list of parts.
+// The text follows the part held by the user, then step.about, then the first focused part. step.about is a part name or its own text { name, ... }. Steps may carry a short tag for the list of parts.
 const infoOf = n => { const i = current?.def.info?.[n]; return typeof i === 'string' ? infoOf(i) : i; };
-function infoNow() { if (!current?.def.info || current.ctx.step < 0) return null; const s = current.def.steps[current.ctx.step]; return (selected && infoOf(selected.name)) || infoOf(s.about) || infoOf(s.focus?.[0]) || null; }
+function infoNow() { if (!current?.def.info || current.ctx.step < 0) return null; const s = current.def.steps[current.ctx.step]; return (selected && infoOf(selected.name)) || (s.about?.name ? s.about : infoOf(s.about)) || infoOf(s.focus?.[0]) || null; }
 // infoTitles: [['key','title'],...] replaces the two titles; stepsName replaces the word for the list of parts.
+// When only some steps have a tag, the list shows those, and each stands for itself and the steps after it: a problem and its fix.
+const marks = def => { const l = def.steps.map((s, i) => i).filter(i => def.steps[i].tag); return l.length ? l : def.steps.map((s, i) => i); };
+const markOf = (def, step) => marks(def).filter(i => i <= step).pop() ?? -1;
 const infoRows = () => current?.def.infoTitles || [['use', 'فايدته'], ['why', 'ليه شكله كده']], stepsName = () => current?.def.stepsName || ['الأجزاء', 'جزء'];
 function drawInfo() { const i = infoNow(); $('info').hidden = !i; if (i) $('info').replaceChildren(...infoRows().filter(([k]) => i[k]).flatMap(([k, t]) => [el('dt', '', t), el('dd', '', i[k])])); }
 const actionsNow = () => (current && current.ctx.step >= 0 && current.def.actions?.(current.ctx)) || [];
 function drawActions() { const l = actionsNow(); $('acts').hidden = !l.length; $('acts').replaceChildren(...l.map(a => { const b = el('button', 'lit', a.text); b.onclick = a.act; return b; })); }
-function drawParts() { const { def, ctx } = current, on = def.steps.some(s => s.tag); $('parts').hidden = !on; $('parts').textContent = $('parth').textContent = 'كل ' + stepsName()[0]; $('dots').classList.toggle('many', def.steps.length > 10); if (on) $('partlist').replaceChildren(...def.steps.map((s, i) => { const b = el('button', 'lit', s.tag || String(i + 1)); if (i === ctx.step) b.ariaCurrent = 'step'; b.onclick = () => { $('partsdlg').close(); goto(i); }; return b; })); }
+function drawParts() { const { def, ctx } = current, on = def.steps.some(s => s.tag); $('parts').hidden = !on; $('parts').textContent = $('parth').textContent = 'كل ' + stepsName()[0]; $('dots').classList.toggle('many', def.steps.length > 10); if (on) $('partlist').replaceChildren(...marks(def).map(i => { const b = el('button', 'lit', def.steps[i].tag || String(i + 1)); if (i === markOf(def, ctx.step)) b.ariaCurrent = 'step'; b.onclick = () => { $('partsdlg').close(); goto(i); }; return b; })); }
 
 /* ---------- take apart, put together ---------- */
 // A model may say how it comes apart: apart: { name: [x,y,z] } in its own units, or an axis 'x' | 'y' | 'z'.
-// apartAll: true also brings back the parts that the step hides. Otherwise parts are pushed away from the centre until none of them overlap.
+// apartAll: true also brings back the parts that the step hides, except those in apartSkip. Otherwise parts are pushed away from the centre until none of them overlap.
 const isApart = () => !!current && (current.apart === 1 || (current.apart === 0 && ((!current.def.apartAll && !!current.def.steps[current.ctx.step]?.explode) || Object.values(current.ctx.parts).some(p => p.moved))));
 function toggleApart() {
   if (!current) return; if (current.ctx.step < 0) goto(0, true); const open = !isApart(), parts = Object.values(current.ctx.parts); if (open) planApart(); current.apart = open ? 1 : -1;
   for (const p of parts) p.moved = false; selected = null; wave(); cue(open ? 'apart' : 'join');
 }
 function planApart() {
-  const how = current.def.apart, hide = current.def.apartAll ? [] : current.def.steps[current.ctx.step]?.hide || [], all = new THREE.Box3(), off = {}, L = [];
+  const how = current.def.apart, hide = current.def.apartAll ? current.def.apartSkip || [] : current.def.steps[current.ctx.step]?.hide || [], all = new THREE.Box3(), off = {}, L = [];
   for (const p of Object.values(current.ctx.parts)) { if (p.object.userData.noSelect || hide.includes(p.name)) continue; const b = boxIn(p.object, p.pivot).translate(p.home), o = Array.isArray(how?.[p.name]) ? new V3(...how[p.name]) : new V3(); L.push({ n: p.name, b, o }); all.union(b); }
   const mid = all.getCenter(new V3()), size = all.getSize(new V3()), gap = Math.max(size.x, size.y, size.z) * 0.07, axes = typeof how === 'string' ? [how] : ['x', 'y', 'z'];
   if (!how || typeof how === 'string') {
@@ -498,7 +501,7 @@ function update(dt) {
     for (const p of Object.values(ctx.parts)) {
       const f = focus.includes(p.name) ? 1 : 0, u = p.mats.own; u.uFocus.value += (f - u.uFocus.value) * ease; u.uFade.value += ((focus.length && !f ? 1 : 0) - u.uFade.value) * ease;
       u.uGlass.value += ((s.glass ? 1 : 0) - u.uGlass.value) * ease; u.uSel.value += ((p === selected ? 1 : 0) - u.uSel.value) * ease; const solid = u.uFocus.value > 0.5 && !s.glass; p.mats.mesh.depthWrite = solid; for (const m of p.meshes) m.renderOrder = solid ? 1 : 2;
-      p.pivot.visible = (current.apart === 1 && def.apartAll || !(s.hide || []).includes(p.name)) && !(current.apart === 1 && p.object.userData.noSelect);
+      p.pivot.visible = (current.apart === 1 && def.apartAll || !(s.hide || []).includes(p.name)) && !(current.apart === 1 && (p.object.userData.noSelect || def.apartSkip?.includes(p.name)));
       if (!p.held && !p.moved) { const e = current.apart === 1 ? current.off[p.name] : current.apart ? null : s.explode?.[p.name]; tmp.copy(p.home); if (e) tmp.add(tmpV(e)); p.pivot.position.lerp(tmp, ease); p.pivot.quaternion.slerp(IDQ, ease); p.pivot.scale.lerp(one, ease); }
     }
   }
@@ -730,12 +733,12 @@ function drawBoard() {
 }
 // Models that explain their parts have many steps: a grid of short names, then the text of the part in hand.
 function drawInfoBoard(info, open) {
-  const { def, ctx } = current, n = def.steps.length, COLS = 4, CW = (PX - 48) / COLS, CH = 80, TOP = 92, rows = Math.ceil(n / COLS), CARD = TOP + rows * CH + 14, H = CARD + 500 + FOOTER + extra();
+  const { def, ctx } = current, list = marks(def), cur = markOf(def, ctx.step), n = list.length, COLS = 4, CW = (PX - 48) / COLS, CH = 80, TOP = 92, rows = Math.ceil(n / COLS), CARD = TOP + rows * CH + 14, H = CARD + 500 + FOOTER + extra();
   if (!main || main.H !== H) { main?.free(); main = sheet(PX, H, true); }
   const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 36, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? `اختار ${stepsName()[1]} عشان تبدأ` : stepsName()[0], PX - 40, 50);
-  def.steps.forEach((s, i) => {
-    const x = PX - 24 - (i % COLS + 1) * CW, y = TOP + Math.floor(i / COLS) * CH, on = i === ctx.step; if (on) { g.fillStyle = 'rgba(239,159,39,.24)'; g.fillRect(x + 4, y + 4, CW - 8, CH - 8); } g.fillStyle = on ? C.focus : 'rgba(55,138,221,.7)'; g.fillRect(x + 12, y + CH - 8, CW - 24, on ? 5 : 2);
-    let size = 31; const t = s.tag || String(i + 1); do { pen(g, size, on ? '#fff' : '#cfe2f5', on ? 600 : 400); size -= 1; } while (g.measureText(t).width > CW - 20 && size > 18); g.textAlign = 'center'; g.fillText(t, x + CW / 2, y + CH / 2 - 2); q.buttons.push({ x, y, w: CW, h: CH, act: () => goto(i) });
+  list.forEach((k, i) => {
+    const x = PX - 24 - (i % COLS + 1) * CW, y = TOP + Math.floor(i / COLS) * CH, on = k === cur; if (on) { g.fillStyle = 'rgba(239,159,39,.24)'; g.fillRect(x + 4, y + 4, CW - 8, CH - 8); } g.fillStyle = on ? C.focus : 'rgba(55,138,221,.7)'; g.fillRect(x + 12, y + CH - 8, CW - 24, on ? 5 : 2);
+    let size = 31; const t = def.steps[k].tag || String(k + 1); do { pen(g, size, on ? '#fff' : '#cfe2f5', on ? 600 : 400); size -= 1; } while (g.measureText(t).width > CW - 20 && size > 18); g.textAlign = 'center'; g.fillText(t, x + CW / 2, y + CH / 2 - 2); q.buttons.push({ x, y, w: CW, h: CH, act: () => goto(k) });
   });
   let y = CARD + 34; g.textAlign = 'right'; const say = def.steps[ctx.step]?.say;
   if (info) {

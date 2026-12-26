@@ -1,5 +1,5 @@
 {
-  "engine": 12,
+  "engine": 13,
   "models": [
     {
       "id": "neural-network",
@@ -68,8 +68,8 @@
     },
     {
       "id": "car-engine",
-      "title": "ليه كل جزء في موتور العربية شكله كده؟",
-      "version": 1,
+      "title": "إزاي البنزين بيحرك العربية؟",
+      "version": 2,
       "category": "محركات",
       "tags": [
         "موتور",
@@ -101,7 +101,11 @@
         "piston",
         "crankshaft",
         "camshaft",
-        "valve"
+        "valve",
+        "بنزين",
+        "عجلة",
+        "احتراق",
+        "مشكلة وحل"
       ],
       "sources": [
         {
@@ -123,10 +127,25 @@
           "title": "بيل 4A-FE من MaXpeedingRods",
           "url": "https://www.maxpeedingrods.com/product/toyota-corolla-e90-e100-e110-1.6l-4a-fe-122mm-connecting-rod-high-performance-4340-en24-h-beam-conrod.html",
           "used": "طول البيل 122 مم"
+        },
+        {
+          "title": "Component parts of internal combustion engines",
+          "url": "https://en.wikipedia.org/wiki/Component_parts_of_internal_combustion_engines",
+          "used": "وظيفة كل جزء، والمشكلة اللي بتظهر من غيره: الحدافة والتبريد والزيت"
+        },
+        {
+          "title": "Piston ring",
+          "url": "https://en.wikipedia.org/wiki/Piston_ring",
+          "used": "تسريب الغاز حوالين البستم وشغل الشنابر"
+        },
+        {
+          "title": "Flywheel",
+          "url": "https://en.wikipedia.org/wiki/Flywheel",
+          "used": "تخزين زقة البستم وتكملة اللفة"
         }
       ],
       "timeline": false,
-      "strip": 1
+      "strip": 2
     },
     {
       "id": "value-stream-map",
