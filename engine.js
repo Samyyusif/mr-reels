@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 7;
+export const ENGINE_VERSION = 8;
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -110,35 +110,41 @@ const overlay = new THREE.Group(); stage.add(overlay);
    from the grating equation, so they move with the viewing angle as on a real hologram. It is alive: the rings travel outward,
    the light sources drift, every action sends a wave, and a hand (or the pointer) near it raises ripples and bends the colours. */
 const FAR = () => new V3(0, 99, 0), plateMat = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uPulse: { value: 9 }, uBeat: { value: 1 }, uOn: { value: 1 }, uFloor: { value: new THREE.Vector2(-2, -1) }, uC: { value: new V3() }, uHand: { value: [FAR(), FAR()] } },
+  uniforms: { uTime: { value: 0 }, uFlow: { value: 0 }, uFull: { value: 0.4 }, uPulse: { value: 9 }, uBeat: { value: 1 }, uOn: { value: 1 }, uFloor: { value: new THREE.Vector2(-2, -1) }, uC: { value: new V3() }, uHand: { value: [FAR(), FAR()] } },
   transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
   vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
   fragmentShader: `
-uniform float uTime,uPulse,uBeat,uOn; uniform vec2 uFloor; uniform vec3 uC; uniform vec3 uHand[2]; varying vec3 vW;
+uniform float uTime,uFlow,uFull,uPulse,uBeat,uOn; uniform vec2 uFloor; uniform vec3 uC; uniform vec3 uHand[2]; varying vec3 vW;
 vec3 bump(vec3 x){ return max(vec3(0.),1.-x*x); }
 vec3 spectrum(float nm){ float x=(nm-400.)/300.; return bump(4.*(x-vec3(.75,.5,.25))); }
 void main(){
  vec3 P=vW-uC; float r=length(P); if(r<.094) discard; vec3 R=P/r, T=vec3(-R.z,0.,R.x), V=normalize(cameraPosition-vW), col=vec3(0.);
  float rip=0., warm=0.;
- for(int i=0;i<2;i++){ vec3 h=uHand[i]-vW; float up=smoothstep(.2,.02,abs(uHand[i].y-uC.y)), d=length(h.xz); rip+=sin(d*170.-uTime*9.)*exp(-d*11.)*up; warm+=exp(-d*d/.005)*up; }
+ for(int i=0;i<2;i++){ vec3 h=uHand[i]-vW; float up=smoothstep(.2,.02,abs(uHand[i].y-uC.y)), d=length(h.xz); rip+=sin(d*170.-uTime*mix(4.,9.,uFull))*exp(-d*11.)*up*uFull; warm+=exp(-d*d/.005)*up; }
  float sway=uTime*.35;
  for(int i=0;i<3;i++){
   vec3 L=uC+(i==0?vec3(.1*sin(sway*1.3),.42,.1*cos(sway)):i==1?vec3(-.75,.5+.12*sin(sway),-.35+.35*sin(sway*.8)):vec3(.75,.5+.12*cos(sway),-.35+.35*cos(sway*.9)));
   vec3 H=normalize(L-vW)+V; float u=abs(dot(H,R)+rip*.16), t=dot(H,T)+rip*.05, s=exp(-t*t/.035)*(i==0?1.:.8);
   float pitch=2300.-1900.*r; for(int n=1;n<=4;n++) col+=spectrum(u*pitch/float(n))*s/(.6+.4*float(n));
  }
- float ph=r*r*430.-uTime*.55+rip*.7, w=fwidth(ph), ring=mix(.55,smoothstep(.5-w,.5+w,abs(fract(ph)-.5)*2.),clamp(1.-w*1.1,0.,1.));
+ float ph=r*r*430.-uFlow+rip*.7*uFull, w=fwidth(ph), ring=mix(.55,smoothstep(.5-w,.5+w,abs(fract(ph)-.5)*2.),clamp(1.-w*1.1,0.,1.)); ring=mix(.5,ring,mix(.5,1.,uFull)); // quiet mode: softer lines
  col=mix(col,vec3(dot(col,vec3(.33)))*vec3(.45,.75,1.),.22);
  col=col*(.12+.88*ring)*1.05+vec3(.012,.05,.105)*ring;
- float wave=exp(-pow((r-uPulse)/.03,2.))*uBeat; col+=vec3(.35,.62,.95)*(wave*.9+warm*.55+max(rip,0.)*.5)*(.25+ring);
- gl_FragColor=vec4(col*pow(smoothstep(.5,.1,r),1.3)*smoothstep(uFloor.x,uFloor.y,gl_FragCoord.y)*uOn,1.);
+ float wave=exp(-pow((r-uPulse)/.03,2.))*uBeat; col+=vec3(.35,.62,.95)*(wave*.9+(warm*.55+max(rip,0.)*.5)*uFull)*(.25+ring);
+ gl_FragColor=vec4(col*pow(smoothstep(mix(.36,.5,uFull),.1,r),1.3)*uFull*smoothstep(uFloor.x,uFloor.y,gl_FragCoord.y)*uOn,1.);
  #include <colorspace_fragment>
  gl_FragColor.rgb=min(gl_FragColor.rgb,1.); gl_FragColor.a=max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b))*.8;
 }`,
 });
 const plate = new THREE.Mesh(new THREE.CircleGeometry(0.5, 96), plateMat); plate.rotation.x = -Math.PI / 2; plate.position.y = -0.002; plate.renderOrder = -2; base.add(plate);
 const wave = (strength = 1) => { plateMat.uniforms.uPulse.value = 0.08; plateMat.uniforms.uBeat.value = strength; };
-function livePlate(dt) { const u = plateMat.uniforms; if (!STILL) u.uTime.value += dt; u.uPulse.value += dt * (u.uBeat.value < 0.9 ? 0.32 : 0.75); if (u.uPulse.value > (u.uBeat.value < 0.9 ? 1.1 : 2) && !STILL) wave(0.45); plate.getWorldPosition(u.uC.value); }
+// The plate is the show only on the landing page. Under a model it steps back: dimmer, smaller, slower, no waves of its own,
+// and further back while a part is in focus or the model is apart.
+function livePlate(dt) {
+  const u = plateMat.uniforms, home = atHome() && !renderer.xr.isPresenting, busy = current && (current.apart === 1 || !!current.def.steps[current.ctx.step]?.focus?.length);
+  u.uFull.value += ((home ? 1 : busy ? 0.18 : 0.32) - u.uFull.value) * (1 - Math.exp(-dt * 4)); if (!STILL) { u.uTime.value += dt * (home ? 1 : 0.4); u.uFlow.value += dt * (home ? 0.55 : 0.12); }
+  u.uPulse.value += dt * (u.uBeat.value < 0.9 ? 0.32 : 0.75); if (home && !STILL && u.uPulse.value > (u.uBeat.value < 0.9 ? 1.1 : 2)) wave(0.45); plate.getWorldPosition(u.uC.value);
+}
 
 /* room dimmer: drawn first, never hides the hologram */
 const dimMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false, side: THREE.BackSide });
@@ -457,9 +463,9 @@ function partAt(p) {
 function begin(h) {
   const m = handM(h, h.p0, h.q0), o = inputs[1 - h.i], on = current && current.ctx.step >= 0; h.travel = 0; h.at = partAt(h.p0);
   if (clock - (h.poked ?? -9) < 0.6) { h.mode = 'used'; return; }
-  const u = uiAt(h, h.p0); if (u && (u.near || !(h.at || h.p0.distanceTo(stage.position) < 0.12))) {
-    const lit = clock - (h.litT ?? -9) < 0.3 ? h.lit : null; // closing the fingers shifts the hand a little: press what was lit just before
-    if (lit || u.b) { h.mode = 'ui'; h.btn = lit || u.b; } else { h.mode = 'panel'; board.updateWorldMatrix(true, false); h.rel = m.invert().multiply(board.matrixWorld); } return;
+  const u = uiAt(h, h.p0), lit = clock - (h.litT ?? -9) < 0.3 ? h.lit : null; // closing the fingers shifts the hand a little: press what was lit just before
+  if ((u || lit) && (u?.near || lit && h.litNear || !(h.at || h.p0.distanceTo(stage.position) < 0.12))) {
+    if (lit || u?.b) { h.mode = 'ui'; h.btn = lit || u.b; } else { h.mode = 'panel'; } board.updateWorldMatrix(true, false); h.rel = m.invert().multiply(board.matrixWorld); return;
   }
   renderer.xr.getCamera().getWorldQuaternion(tmpQ); h.right = new V3(1, 0, 0).applyQuaternion(tmpQ).setY(0).normalize();
   if (on && o.down && !o.wait && (o.mode === 'air' || o.mode === 'move')) {
@@ -496,6 +502,7 @@ function updateHands() {
     if (h.mode === 'air' && h.side === 'left' && h.travel < 0.025 && clock - h.t0 > 0.9) { h.mode = 'used'; beep(620, 820, 0.06); showBoard(hidden); }
     if (h.mode === 'air' && h.side === 'left' && Math.abs(hp.y - h.p0.y) > 0.05) h.mode = 'dim';
     if (h.mode === 'dim') dimMat.opacity = Math.min(0.85, Math.max(0, h.dim0 + (h.p0.y - hp.y) * 2.5));
+    if (h.mode === 'ui' && h.btn === knob.buttons[0] && h.travel > 0.03) h.mode = 'panel'; // the knob is also a handle
     if (h.mode === 'panel' && h.travel > 0.012) setWorld(board, hm.compose(hp, hq, one).multiply(h.rel));
     if (h.mode === 'stage') stage.position.copy(h.s0).add(hp).sub(h.p0);
     if (h.mode === 'move' && h.travel > 0.012) setWorld(h.obj, hm.compose(hp, hq, one).multiply(h.rel));
@@ -519,7 +526,7 @@ function sheet(W, H) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(W * PM, H * PM), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.renderOrder = 7; board.add(m); return { m, cv, g: cv.getContext('2d'), W, H, buttons: [] };
 }
-let main = null, mainKey = '', hidden = false, lastUI = -1; const knob = sheet(170, 170); stage.add(knob.m);
+let main = null, mainKey = '', hidden = false, lastUI = -1; const knob = sheet(170, 170);
 const lightAt = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: C.edge, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })); lightAt.renderOrder = 8; lightAt.visible = false; board.add(lightAt);
 const pen = (g, size, color, weight = 500) => { g.font = `${weight} ${size}px Alexandria,system-ui,Tahoma,sans-serif`; g.fillStyle = color; g.direction = 'rtl'; g.textBaseline = 'middle'; };
 function backing(q) { const g = q.g, l = g.createLinearGradient(0, 0, 0, q.H); g.clearRect(0, 0, q.W, q.H); l.addColorStop(0, 'rgba(2,12,24,.8)'); l.addColorStop(0.6, 'rgba(4,28,53,.86)'); l.addColorStop(1, 'rgba(18,66,114,.92)'); g.fillStyle = l; g.fillRect(0, 0, q.W, q.H); g.fillStyle = C.edge; g.fillRect(0, q.H - 6, q.W, 6); }
@@ -541,21 +548,19 @@ function drawBoard() {
   let y = TOP + n * ROW + 24; litButton(q, 40, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
   litButton(q, PX / 2 + 10, y, PX / 2 - 50, 108, 'رجوع للموقع', leave); litButton(q, 40, y, PX / 2 - 50, 108, 'إخفاء اللوحة', () => showBoard(false)); q.m.material.map.needsUpdate = true;
 }
-{ // a round light on the base: always visible, shows and hides the panel
-  const g = knob.g; g.beginPath(); g.arc(85, 85, 76, 0, Math.PI * 2); g.fillStyle = 'rgba(4,28,53,.88)'; g.fill(); g.lineWidth = 7; g.strokeStyle = C.edge; g.stroke(); pen(g, 39, '#fff', 600); g.textAlign = 'center'; g.fillText('اللوحة', 85, 88); knob.buttons.push({ x: 0, y: 0, w: 170, h: 170, act: () => showBoard(hidden) });
+{ // a round light under the panel: moves with it, and stays in its place when the panel is hidden
+  const g = knob.g; g.beginPath(); g.arc(85, 85, 76, 0, Math.PI * 2); g.fillStyle = 'rgba(4,28,53,.88)'; g.fill(); g.lineWidth = 7; g.strokeStyle = C.edge; g.stroke(); pen(g, 39, '#fff', 600); g.textAlign = 'center'; g.fillText('اللوحة', 85, 88); knob.buttons.push({ x: 0, y: 0, w: 170, h: 170, act: () => showBoard(hidden, true) });
 }
-let hidAt = -9; // after hiding, the knob beats for two seconds to show where the panel went
-function showBoard(on) { hidden = !on; if (on) placeBoard(); else hidAt = clock; }
+let hidAt = -9; // after hiding, the knob beats for two seconds
+// From the knob the panel opens where it was left; from the held pinch it comes to the user.
+function showBoard(on, stay) { hidden = !on; if (on && !stay) placeBoard(); if (!on) hidAt = clock; }
 // Left of the model as seen from where the user stands now, within reach, facing the eyes.
 const eyeAt = new V3(), sideV = new V3(), backV = new V3();
 function placeBoard() {
   stage.updateMatrixWorld(true); backV.copy(eyeAt).sub(stage.position).setY(0); if (backV.lengthSq() < 1e-4) backV.set(0, 0, 1); backV.normalize(); sideV.set(-backV.z, 0, backV.x);
-  board.position.copy(stage.position).addScaledVector(sideV, 0.36).addScaledVector(backV, 0.03); board.position.y += 0.27; stage.worldToLocal(board.position); board.scale.setScalar(1); board.lookAt(eyeAt);
+  board.position.copy(stage.position).addScaledVector(sideV, 0.36).addScaledVector(backV, 0.03); board.position.y += 0.29; stage.worldToLocal(board.position); board.scale.setScalar(1); board.lookAt(eyeAt);
 }
-// The knob stays on the near left edge of the base, wherever the user stands. It waits while a hand is close.
-function placeKnob(snap) {
-  backV.copy(eyeAt).sub(stage.position).setY(0); if (backV.lengthSq() < 1e-4) return; backV.normalize(); sideV.set(-backV.z, 0, backV.x); uiD.copy(stage.position).addScaledVector(sideV, 0.175).addScaledVector(backV, 0.05); uiD.y += 0.025; stage.worldToLocal(uiD); snap ? knob.m.position.copy(uiD) : knob.m.position.lerp(uiD, 0.06); knob.m.lookAt(eyeAt);
-}
+function placeKnob() { if (main) knob.m.position.set(0, -main.H / 2 * PM - 0.042, 0.004); knob.m.lookAt(eyeAt); }
 const leave = () => { beep(700, 300, 0.2); renderer.xr.getSession()?.end(); };
 const uiP = new V3(), uiD = new V3(), uiI = new M4(), sheets = () => hidden || !main ? [knob] : [knob, main];
 /** What a hand is on: near (touching) or by its ray. b is the button there, or null on the bare panel. */
@@ -577,7 +582,7 @@ function updateBoard(dt) {
   eyeAt.copy(renderer.xr.getCamera().position); inputs.forEach((h, i) => {
     const hand = plateMat.uniforms.uHand.value[i]; h.dot.visible = false; if (!h.side) { hand.y = 99; return; } handPose(h, tip, tmpQ); hand.copy(tip); knob.m.getWorldPosition(uiD); if (tip.distanceTo(uiD) < 0.14) close = true;
     const u = h.wait || h.mode === 'move' && h.down || h.mode === 'two' && h.down ? null : uiAt(h, tip);
-    if (!h.down) { h.lit = u?.b || null; h.litT = clock; }
+    if (!h.down) { h.lit = u?.b || null; h.litNear = !!u?.near; h.litT = clock; }
     if (u) { if (u.b) { hot = h.down && h.mode === 'ui' ? h.btn : u.b; hotQ = u.q; } if (!u.near) { u.q.m.add(h.dot); h.dot.visible = true; h.dot.position.set(u.x, u.y, 0.002); } }
     const j = h.isHand && h.hand.joints['index-finger-tip']; if (!j) { h.z = null; return; }
     // a fingertip pushed through a button presses it
@@ -601,7 +606,7 @@ async function enter() {
 }
 function place(frame) {
   const pose = frame.getViewerPose(renderer.xr.getReferenceSpace()); if (!pose) return; const { position: p, orientation: o } = pose.transform; const f = new V3(0, 0, -1).applyQuaternion(new Q(o.x, o.y, o.z, o.w)); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
-  stage.position.set(p.x + f.x * 0.55, p.y - 0.45, p.z + f.z * 0.55); stage.rotation.y = Math.atan2(-f.x, -f.z); needPlace = false; eyeAt.set(p.x, p.y, p.z); placeBoard(); placeKnob(true);
+  stage.position.set(p.x + f.x * 0.55, p.y - 0.45, p.z + f.z * 0.55); stage.rotation.y = Math.atan2(-f.x, -f.z); needPlace = false; eyeAt.set(p.x, p.y, p.z); placeBoard();
 }
 let lastT = 0;
 function loop(t, frame) {
