@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
 const V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -17,21 +17,27 @@ renderer.xr.setReferenceSpaceType('local-floor');
 renderer.xr.setFoveation(0.3);
 view.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const DESK_BG = new THREE.Color('#071d33');
+const DESK_BG = new THREE.Color('#000000');
 scene.background = DESK_BG;
 const camera = new THREE.PerspectiveCamera(45, 1, 0.03, 60);
 const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enablePan = false; orbit.minDistance = 0.3; orbit.maxDistance = 6; orbit.maxPolarAngle = 1.62; orbit.enableDamping = !TEST;
+// The canvas fills the page. The hologram is framed inside #focus, the empty area the layout leaves for it.
 function frameDesktop() {
   if (renderer.xr.isPresenting) return;
-  const h = (current?.height || 0.35) + 0.1, w = Math.max(0.36, (current?.width || 0.3) * 1.65), d = Math.max(h / 2, w / 2 / camera.aspect) / Math.tan(Math.PI / 8) * 1.12;
-  orbit.target.set(0, 0.88 + h / 2, 0); camera.position.set(0.16, 0.3, 1).normalize().multiplyScalar(d).add(orbit.target); orbit.update();
+  const W = view.clientWidth || 1, H = view.clientHeight || 1, r = $('focus').getBoundingClientRect(), fw = Math.max(120, r.width), fh = Math.max(120, r.height);
+  floorY = r.bottom + scrollY; camera.fov = 45; camera.zoom = 1; camera.aspect = W / H; camera.setViewOffset(W, H, W / 2 - (r.left + r.width / 2), H / 2 - (r.top + scrollY + r.height / 2), W, H);
+  const h = (current?.height || 0.35) + 0.1, w = Math.max(0.36, (current?.width || 0.3) * 1.3), d = Math.max(h * H / fh, w * H / fw) / (2 * Math.tan(Math.PI / 8)) * 1.08;
+  orbit.target.set(0, 0.86 + h / 2, 0); camera.position.set(0.16, 0.36, 1).normalize().multiplyScalar(d).add(orbit.target); orbit.update();
 }
+let seen = '', floorY = 0;
 function resize() {
   if (renderer.xr.isPresenting) return;
-  const w = view.clientWidth || 1, h = view.clientHeight || 1;
-  if (renderer.domElement.clientWidth === w && renderer.domElement.clientHeight === h) return;
-  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); frameDesktop();
+  const w = view.clientWidth || 1, h = view.clientHeight || 1, r = $('focus').getBoundingClientRect(), key = [w, h, r.width, r.height, r.left, r.top + scrollY].map(Math.round).join();
+  if (key === seen || document.body.classList.contains('open')) return; seen = key;
+  if (renderer.domElement.clientWidth !== w || renderer.domElement.clientHeight !== h) renderer.setSize(w, h); frameDesktop();
 }
+new ResizeObserver(() => resize()).observe($('focus'));
 addEventListener('resize', resize);
 
 /* ---------- shared look ---------- */
@@ -97,6 +103,32 @@ const modelRoot = new THREE.Group(); free.add(modelRoot);
 const RING = 120, timeRing = new THREE.Mesh(new THREE.RingGeometry(0.066, 0.076, RING, 1, 0, Math.PI * 2), basic(C.focus, 0.95));
 timeRing.rotation.x = -Math.PI / 2; timeRing.rotation.z = Math.PI / 2; timeRing.scale.y = -1; timeRing.position.y = 0.004; timeRing.visible = false; base.add(timeRing);
 const overlay = new THREE.Group(); stage.add(overlay);
+
+/* page only: the plate under the emitter. Its rings are a Gabor zone plate, the hologram of a single point of light,
+   and its colours come from the grating equation, so they move with the viewing angle as on a real hologram. */
+const plateMat = new THREE.ShaderMaterial({
+  uniforms: { uPulse: { value: 9 }, uOn: { value: 1 }, uFloor: { value: new THREE.Vector2(0, 1) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying vec3 vP; varying vec3 vW; void main(){ vP=vec3(position.x,0.,-position.y); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+  fragmentShader: `
+uniform float uPulse,uOn; uniform vec2 uFloor; varying vec3 vP; varying vec3 vW;
+vec3 bump(vec3 x){ return max(vec3(0.),1.-x*x); }
+vec3 spectrum(float nm){ float x=(nm-400.)/300.; return bump(4.*(x-vec3(.75,.5,.25))); }
+void main(){
+ float r=length(vP); if(r<.094) discard; vec3 R=vP/r, T=vec3(-R.z,0.,R.x), V=normalize(cameraPosition-vW), base=vW-vP, col=vec3(0.);
+ for(int i=0;i<3;i++){
+  vec3 L=base+(i==0?vec3(0.,.42,0.):i==1?vec3(-.75,.5,-.35):vec3(.75,.5,-.35));
+  vec3 H=normalize(L-vW)+V; float u=abs(dot(H,R)), t=dot(H,T), s=exp(-t*t/.035)*(i==0?1.:.8);
+  float pitch=2300.-1900.*r; for(int n=1;n<=4;n++) col+=spectrum(u*pitch/float(n))*s/(.6+.4*float(n));
+ }
+ float ph=r*r*430., w=fwidth(ph), ring=mix(.55,smoothstep(.5-w,.5+w,abs(fract(ph)-.5)*2.),clamp(1.-w*1.1,0.,1.));
+ col=mix(col,vec3(dot(col,vec3(.33)))*vec3(.45,.75,1.),.22);
+ col=col*(.12+.88*ring)*.7+vec3(.012,.05,.105)*ring;
+ float wave=exp(-pow((r-uPulse)/.03,2.)); col+=vec3(.35,.62,.95)*wave*(.25+ring)*.9;
+ gl_FragColor=vec4(col*pow(smoothstep(.5,.1,r),1.3)*smoothstep(uFloor.x,uFloor.y,gl_FragCoord.y)*uOn,1.);
+ #include <colorspace_fragment>
+}`,
+});
+const plate = new THREE.Mesh(new THREE.CircleGeometry(0.62, 96), plateMat); plate.rotation.x = -Math.PI / 2; plate.position.y = -0.002; plate.renderOrder = -2; plate.userData.page = true; base.add(plate);
 
 /* room dimmer: drawn first, never hides the hologram */
 const dimMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false, side: THREE.BackSide });
@@ -190,7 +222,7 @@ function clearModel() {
 }
 async function loadModel(id) {
   const token = ++loadToken, entry = library.find(m => m.id === id) || library[0];
-  if (!entry) { $('title').textContent = 'المكتبة فاضية'; $('enter').textContent = 'مفيش أفكار لسه'; return; }
+  if (!entry) { setTitle('المكتبة فاضية'); return; }
   $('say').textContent = ''; document.querySelectorAll('#list button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === entry.id)); drawSources(entry);
   try {
     const url = new URL(`./models/${entry.id}/scene.js?v=${entry.version || 1}`, location.href), def = (await import(url.href)).default;
@@ -202,7 +234,7 @@ async function loadModel(id) {
     for (const p of Object.values(ctx.parts)) { p.local = boxIn(p.object, p.pivot); if (!p.object.userData.ignoreSize) box.union(boxIn(p.object, modelRoot)); }
     const size = box.getSize(new V3()), k = (def.size || 0.3) / Math.max(size.x, size.y, size.z), c = box.getCenter(new V3());
     modelRoot.scale.setScalar(k); modelRoot.position.set(-c.x * k, 0.05 - box.min.y * k, -c.z * k);
-    current = { def, ctx, entry, height: 0.05 + size.y * k, width: size.x * k }; frameDesktop(); nameTag.setText(def.title); $('title').textContent = def.title;
+    current = { def, ctx, entry, height: 0.05 + size.y * k, width: size.x * k }; frameDesktop(); nameTag.setText(def.title); setTitle(def.title); if (!renderer.xr.isPresenting) cut = 0;
     history.replaceState(null, '', location.pathname + location.search + '#' + entry.id); goto(renderer.xr.isPresenting ? -1 : 0, true);
   } catch (e) { console.error('MODEL_ERROR ' + entry.id + ': ' + (e.stack || e)); $('say').textContent = 'الفكرة دي فيها خطأ وماتحملتش.'; }
 }
@@ -223,10 +255,12 @@ function goto(i, quiet) {
   for (const p of Object.values(ctx.parts)) p.moved = false; selected = ctx.parts[s.select] || null;
   if (def.timeline) { ctx.playing = true; if (s.time || i <= 0) ctx.time = s.time ? s.time[0] : 0; } $('tl').hidden = !def.timeline;
   for (const d of s.labels || []) { const sp = makeLabel(d.color); if (d.size) sp.setSize(d.size); overlay.add(sp); labels.push({ d, sp }); }
-  $('say').textContent = i < 0 ? '' : s.say || ''; $('dots').replaceChildren(...def.steps.map((_, k) => { const d = el('i'); d.className = k === i ? 'on' : ''; return d; })); $('count').textContent = i < 0 ? '' : `خطوة ${i + 1} من ${n}`; def.onStep?.(ctx, i);
-  if (!quiet) (i < 0 ? beep(880, 330, 0.25) : beep());
+  $('say').textContent = i < 0 ? '' : s.say || ''; $('dots').replaceChildren(...def.steps.map((_, k) => { const d = el('button', k === i ? 'on' : ''); d.ariaLabel = `خطوة ${k + 1}`; if (k === i) d.ariaCurrent = 'step'; d.onclick = () => goto(k); return d; })); $('count').textContent = i < 0 ? '' : `خطوة ${i + 1} من ${n}`; def.onStep?.(ctx, i);
+  plateMat.uniforms.uPulse.value = 0.08; if (!quiet) (i < 0 ? beep(880, 330, 0.25) : beep());
 }
 const next = () => goto(current ? current.ctx.step + 1 : 0), prev = () => goto(current ? current.ctx.step - 1 : 0);
+// On the page there is no closed state, so the buttons run in a circle.
+const pageStep = d => { if (!current) return; const n = current.def.steps.length; goto((Math.max(0, current.ctx.step) + d + n) % n); };
 // Left pinch before starting walks through what the page is showing, so a search or a category also narrows the headset.
 function cycleModel() { const l = shown.length ? shown : library; if (!current) return; const i = l.findIndex(m => m.id === current.entry.id); if (l.length < 2 && i === 0) return; beep(520, 700); loadModel(l[(i + 1) % l.length].id); }
 
@@ -242,10 +276,65 @@ function drawList() {
   const words = norm($('q').value).split(/\s+/).filter(Boolean); $('list').replaceChildren();
   shown = library.filter(m => (!category || m.category === category) && words.every(w => norm([m.title, m.category, m.id, ...(m.tags || [])].join(' ')).includes(w)));
   for (const m of shown) {
-    const b = el('button', 'item'), im = el('img'), t = el('span', 'txt'); im.src = `./models/${m.id}/thumb.jpg?v=${m.version || 1}`; im.alt = ''; im.width = im.height = 88; im.loading = 'lazy'; im.onerror = () => { im.style.visibility = 'hidden'; };
-    t.append(el('b', '', m.title), el('small', '', m.category + (m.timeline ? '، بتايملاين' : ''))); b.append(im, t); b.dataset.id = m.id; b.setAttribute('aria-pressed', current?.entry.id === m.id); b.onclick = () => { loadModel(m.id); if (innerWidth < 900) scrollTo({ top: 0, behavior: 'smooth' }); }; $('list').append(b);
+    const b = el('button', 'item'), h = el('span', 'holo'), f = el('i', 'fig'), live = m.strip && m.strip === (m.version || 1);
+    if (!live) f.classList.add('flat'); f.dataset.src = `./models/${m.id}/${live ? 'strip.webp' : 'thumb.jpg'}?v=${m.version || 1}`; h.append(f); lazy.observe(f);
+    b.append(h, el('b', '', m.title), el('small', '', m.category + (m.timeline ? '، بتايملاين' : ''))); b.dataset.id = m.id; b.setAttribute('aria-pressed', current?.entry.id === m.id); b.onclick = () => { openShelf(false); loadModel(m.id); }; $('list').append(b);
   }
-  $('none').hidden = shown.length > 0;
+  $('none').hidden = shown.length > 0; $('shelfname').textContent = document.body.classList.contains('open') || !(category || words.length) ? 'الأفكار' : 'الأفكار: ' + (category || $('q').value.trim()); turned = '';
+}
+const lazy = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { lazy.unobserve(e.target); e.target.style.backgroundImage = `url("${e.target.dataset.src}")`; } }, { rootMargin: '200px' });
+function openShelf(on) {
+  if (on === document.body.classList.contains('open')) return; document.body.classList.toggle('open', on); $('openshelf').textContent = on ? 'إغلاق' : 'بحث وتصنيفات'; $('openshelf').setAttribute('aria-expanded', on);
+  if (on) { $('shelf').scrollTop = 0; if (matchMedia('(hover:hover)').matches) $('q').focus(); } else resize(); drawList();
+}
+$('openshelf').onclick = () => openShelf(!document.body.classList.contains('open'));
+addEventListener('keydown', e => { if (e.key === 'Escape') openShelf(false); });
+for (const [b, d] of [['srcbox', 'srcdlg'], ['helpbtn', 'helpdlg']]) { $(b).onclick = () => $(d).showModal(); $(d).onclick = e => { if (e.target === $(d) || 'close' in e.target.dataset) $(d).close(); }; }
+
+/* ---------- page look: depth, viewing angle, glow ---------- */
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, SLICES = 9, VIEWS = 24, ARC = 1.75;
+function setTitle(t) {
+  const h = $('title'); h.replaceChildren(el('span', '', t)); for (let i = 1; i <= SLICES; i++) { const x = el('span', '', t); x.ariaHidden = 'true'; x.style.setProperty('--z', (-i * 0.066).toFixed(3) + 'em'); x.style.setProperty('--o', (0.62 * (1 - i / (SLICES + 1))).toFixed(2)); h.append(x); }
+}
+// Where the viewer stands, -1..1: pointer, phone tilt, or a slow sway when nothing moves.
+const eye = { x: 0, y: 0, tx: 0, ty: 0, last: -9 }; let turned = '', tilt0 = null, clockP = 0;
+addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; eye.tx = e.clientX / innerWidth * 2 - 1; eye.ty = e.clientY / innerHeight * 2 - 1; eye.last = clockP; });
+addEventListener('deviceorientation', e => { if (e.gamma == null) return; tilt0 ??= [e.gamma, e.beta]; tilt0[0] += (e.gamma - tilt0[0]) * 0.004; tilt0[1] += (e.beta - tilt0[1]) * 0.004; const k = v => Math.max(-1, Math.min(1, v / 22)); eye.tx = k(e.gamma - tilt0[0]); eye.ty = k(e.beta - tilt0[1]); if (Math.abs(eye.tx) + Math.abs(eye.ty) > 0.08) eye.last = clockP; });
+function look(dt) {
+  clockP += dt; const idle = clockP - eye.last > 4, e = 1 - Math.exp(-dt * (idle ? 1.2 : 5)); eye.x += ((calm ? 0 : idle ? Math.sin(clockP * 0.45) * 0.55 : eye.tx) - eye.x) * e; eye.y += ((calm || idle ? 0 : eye.ty) - eye.y) * e;
+  const open = document.body.classList.contains('open'), az = Math.max(-1, Math.min(1, (orbit.getAzimuthalAngle() - 0.159) * 0.7)), root = document.documentElement.style, x = Math.max(-1.4, Math.min(1.4, eye.x + az));
+  if (!open) { root.setProperty('--tx', x.toFixed(3)); root.setProperty('--ty', eye.y.toFixed(3)); root.setProperty('--rev', calm || !current ? 1 : Math.min(1, Math.max(0, cut / (current.height * 0.8))).toFixed(3)); }
+  plateMat.uniforms.uPulse.value += dt * 0.75;
+  // Each small hologram holds 24 recorded views; the one shown is the one seen from where the viewer stands.
+  const key = [eye.x.toFixed(2), $('list').scrollLeft | 0, $('shelf').scrollTop | 0, innerWidth, shown.length].join(); if (key === turned) return; turned = key;
+  const at = []; for (const f of document.querySelectorAll('.fig:not(.flat)')) { const r = f.getBoundingClientRect(); if (r.right > -50 && r.left < innerWidth + 50) at.push([f, (r.left + r.width / 2) / innerWidth - 0.5]); }
+  for (const [f, p] of at) { const a = 0.22 + eye.x * 0.45 - p * 0.8, i = Math.round(Math.max(0, Math.min(1, a / ARC + 0.5)) * (VIEWS - 1)); if (f.v !== i) { f.v = i; f.style.backgroundPosition = `${(i % 6) * 20}% ${Math.floor(i / 6) * 100 / 3}%`; } }
+}
+const rt = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), glow = { src: new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), a: rt(), b: rt(), c: rt(), d: rt() };
+const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; const QV = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
+const blurMat = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new THREE.Vector2() }, k: { value: 0 } }, vertexShader: QV, depthTest: false, depthWrite: false, fragmentShader: `uniform sampler2D t; uniform vec2 d; uniform float k; varying vec2 u; vec3 s(vec2 p){ vec3 c=texture2D(t,p).rgb; return mix(c,c*smoothstep(.05,.55,max(c.r,max(c.g,c.b))),k); }
+void main(){ gl_FragColor=vec4(s(u)*.227+(s(u+d*1.385)+s(u-d*1.385))*.316+(s(u+d*3.231)+s(u-d*3.231))*.07,1.); }` });
+const glowMat = new THREE.ShaderMaterial({ uniforms: { t: { value: glow.b.texture }, w: { value: glow.d.texture } }, vertexShader: QV, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor, fragmentShader: 'uniform sampler2D t,w; varying vec2 u; void main(){ vec3 c=texture2D(t,u).rgb*.2+texture2D(w,u).rgb*.24; gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}' });
+const pass = (mat, to) => { quad.material = mat; renderer.setRenderTarget(to); renderer.render(quad, quadCam); };
+const blur = (from, to, x, y, k) => { const u = blurMat.uniforms; u.t.value = from.texture; u.d.value.set(x / from.width, y / from.height); u.k.value = k; pass(blurMat, to); };
+/** Draw the page view: the scene, then its glow. Never used in the headset. */
+const spot = new V3(), UP = new V3(0, 1, 0);
+let slow = 0, level = 0; // slower devices first lose sharpness, then the glow
+function pace(dt) { slow += ((dt > 0.03 ? 1 : 0) - slow) * 0.02; if (slow > 0.6 && level < 2 && clockP > 4) { slow = 0; if (++level === 1) { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.2)); } } }
+function draw() {
+  spot.copy(camera.position); camera.position.sub(orbit.target).applyAxisAngle(UP, eye.x * 0.2).add(orbit.target); camera.position.y -= eye.y * 0.06; camera.lookAt(orbit.target);
+  const k = renderer.getPixelRatio(), H = view.clientHeight, y = H - floorY; plateMat.uniforms.uFloor.value.set((y - 24) * k, (y + 60 + H * 0.05) * k); renderer.render(scene, camera); const info = { ...renderer.info.render }, w = Math.max(4, view.clientWidth >> 1), h = Math.max(4, view.clientHeight >> 1);
+  if (level > 1) { camera.position.copy(spot); camera.lookAt(orbit.target); return info; }
+  if (glow.src.width !== w || glow.src.height !== h) { glow.src.setSize(w, h); glow.a.setSize(w >> 1, h >> 1); glow.b.setSize(w >> 1, h >> 1); glow.c.setSize(w >> 3, h >> 3); glow.d.setSize(w >> 3, h >> 3); }
+  plateMat.uniforms.uFloor.value.multiplyScalar(0.5 / k); renderer.setRenderTarget(glow.src); renderer.render(scene, camera); blur(glow.src, glow.a, 1, 0, 1); blur(glow.a, glow.b, 0, 1, 0); blur(glow.b, glow.c, 2, 0, 0); blur(glow.c, glow.d, 0, 1.4, 0); blur(glow.d, glow.c, 1.6, 0, 0); blur(glow.c, glow.d, 0, 1.6, 0);
+  renderer.autoClear = false; pass(glowMat, null); renderer.autoClear = true; camera.position.copy(spot); camera.lookAt(orbit.target); return info;
+}
+/** Record the 24 views of the current model for its place in the library. Returns a WebP data URL. */
+function strip(px = 256) {
+  goto(0, true); for (let t = 0; t < 2.6; t += 1 / 30) update(1 / 30); const cv = document.createElement('canvas'); cv.width = px * 6; cv.height = px * 4; const g = cv.getContext('2d'), cam = new THREE.PerspectiveCamera(24, 1, 0.03, 60), box = boxIn(free, scene), c = box.getCenter(new V3()), z = box.getSize(new V3()), R = Math.max(z.y, Math.hypot(z.x, z.z) * 0.9) / 2, d = R / Math.sin(12 * Math.PI / 180) * 1.04;
+  const bg = scene.background; scene.background = null; base.visible = overlay.visible = false; renderer.setSize(px, px, false);
+  for (let i = 0; i < VIEWS; i++) { const a = (i / (VIEWS - 1) - 0.5) * ARC; cam.position.set(Math.sin(a) * d, d * 0.3, Math.cos(a) * d).add(c); cam.lookAt(c); renderer.render(scene, cam); g.drawImage(renderer.domElement, (i % 6) * px, Math.floor(i / 6) * px, px, px); }
+  scene.background = bg; base.visible = overlay.visible = true; renderer.setSize(view.clientWidth, view.clientHeight); seen = ''; resize(); return cv.toDataURL('image/webp', 0.8);
 }
 function drawSources(entry) { $('src').replaceChildren(); const l = entry.sources || []; $('srcbox').hidden = !l.length; for (const x of l) { const li = el('li'), a = el('a', '', x.title); a.href = x.url; a.target = '_blank'; a.rel = 'noopener'; li.append(a, el('span', '', x.used)); $('src').append(li); } }
 
@@ -365,8 +454,8 @@ async function enter() {
   audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
   const session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] });
   renderer.xr.setFramebufferScaleFactor(Number(params.get('q')) || 1.2); await renderer.xr.setSession(session);
-  scene.background = null; dome.visible = true; needPlace = true; goto(-1, true);
-  session.addEventListener('end', () => { scene.background = DESK_BG; dome.visible = false; stage.position.set(0, 0.9, 0); stage.rotation.set(0, 0, 0); stage.scale.setScalar(1); for (const h of inputs) { h.down = false; h.occ.count = 0; } two = null; resize(); frameDesktop(); goto(0, true); });
+  scene.background = null; dome.visible = true; plate.visible = false; needPlace = true; goto(-1, true);
+  session.addEventListener('end', () => { scene.background = DESK_BG; dome.visible = false; plate.visible = true; seen = ''; stage.position.set(0, 0.9, 0); stage.rotation.set(0, 0, 0); stage.scale.setScalar(1); for (const h of inputs) { h.down = false; h.occ.count = 0; } two = null; resize(); frameDesktop(); goto(0, true); });
 }
 function place(frame) {
   const pose = frame.getViewerPose(renderer.xr.getReferenceSpace()); if (!pose) return; const { position: p, orientation: o } = pose.transform; const f = new V3(0, 0, -1).applyQuaternion(new Q(o.x, o.y, o.z, o.w)); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
@@ -375,27 +464,28 @@ function place(frame) {
 let lastT = 0;
 function loop(t, frame) {
   const dt = lastT ? (t - lastT) / 1000 : 0.016; lastT = t; if (frame && needPlace) place(frame);
-  if (!renderer.xr.isPresenting) orbit.update(); else dome.position.copy(renderer.xr.getCamera().position);
-  update(dt); renderer.render(scene, camera);
+  if (renderer.xr.isPresenting) { dome.position.copy(renderer.xr.getCamera().position); update(dt); renderer.render(scene, camera); return; }
+  look(Math.min(dt, 0.1)); if (dt < 0.5) pace(dt); if (document.body.classList.contains('open')) return; orbit.update(); update(dt); draw();
 }
 
 /* ---------- start ---------- */
 $('time').oninput = e => { if (!current?.def.timeline) return; current.ctx.playing = false; $('play').textContent = 'تشغيل'; seek(e.target.value * current.def.timeline.duration); };
 $('play').onclick = () => { if (!current) return; const c = current.ctx; c.playing = !c.playing; $('time').blur(); $('play').textContent = c.playing ? 'إيقاف' : 'تشغيل'; };
-$('next').onclick = next; $('prev').onclick = prev;
+$('next').onclick = () => pageStep(1); $('prev').onclick = () => pageStep(-1);
 $('enter').onclick = () => enter().catch(e => { console.error('XR_ERROR ' + e); $('say').textContent = 'النظارة رفضت فتح الـ Mixed Reality. اسمح للموقع بالصلاحيات وجرب تاني.'; });
-addEventListener('keydown', e => { if (/BUTTON|INPUT|SUMMARY|A/.test(e.target.tagName)) return; if (e.key === 'ArrowLeft' || e.key === ' ') next(); if (e.key === 'ArrowRight') prev(); });
-resize(); frameDesktop();
+addEventListener('keydown', e => { if (/^(BUTTON|INPUT|A)$/.test(e.target.tagName) || document.querySelector('dialog[open]') || document.body.classList.contains('open')) return; if (e.key === 'ArrowLeft' || e.key === ' ') pageStep(1); if (e.key === 'ArrowRight') pageStep(-1); });
+resize();
 if (!TEST) renderer.setAnimationLoop(loop);
 library = (await (await fetch('./models.json?t=' + Date.now(), { cache: 'no-store' })).json()).models;
 await Promise.all([document.fonts.load('600 40px Alexandria', 'ليه'), document.fonts.load('600 40px Alexandria', '12')]).catch(() => {});
 drawChips(); drawList(); $('q').oninput = drawList;
 await loadModel(decodeURIComponent(location.hash.slice(1)));
 const ok = await navigator.xr?.isSessionSupported('immersive-ar').catch(() => false);
-$('enter').disabled = !ok || !library.length; $('enter').textContent = ok ? 'ادخل Mixed Reality' : 'افتح اللينك من متصفح نظارة Quest';
+$('enter').disabled = $('enter').hidden = !ok || !library.length; $('noxr').hidden = ok; resize();
 window.__mr = {
   goto, next, prev, loadModel, enter, stage, free, seek, get selected() { return selected; }, inputs, dimMat, renderer, startLoop: () => renderer.setAnimationLoop(loop),
   get current() { return current; }, get library() { return library; }, get shown() { return shown.map(m => m.id); }, get cut() { return cut; },
-  frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) update(1 / 30); orbit.update(); renderer.render(scene, camera); return { ...renderer.info.render }; },
+  strip, look, draw, eye, openShelf,
+  frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) { look(1 / 30); update(1 / 30); } orbit.update(); return draw(); },
 };
 window.__ready = true;
