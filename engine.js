@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 9;
+export const ENGINE_VERSION = 10;
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -173,12 +173,36 @@ function makeLabel(color = C.cream) {
 const nameTag = makeLabel(); nameTag.position.y = 0.12; stage.add(nameTag);
 
 /* ---------- sound ---------- */
-let audio;
-function beep(f = 660, f2 = 990, d = 0.12, v = 0.05) {
-  if (!audio) return; const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
-  o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d);
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + d);
+// Machine sounds, no melody: filtered air, relay ticks, a low energy pulse and a short metallic room. Built from code, no files.
+let audio, bus;
+function soundBus(a) {
+  const out = a.createGain(), dry = a.createGain(), wet = a.createGain(), room = a.createConvolver(), lim = a.createDynamicsCompressor(), n = Math.floor(a.sampleRate * 0.5), ir = a.createBuffer(2, n, a.sampleRate), noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2) * (i < 90 ? i / 90 : 1); }
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  room.buffer = ir; lim.threshold.value = -14; lim.ratio.value = 6; wet.gain.value = 0.3; out.connect(dry).connect(lim); out.connect(room).connect(wet).connect(lim); lim.connect(a.destination); return { a, out, noise };
 }
+const env = (g, t, v, up, down) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + up); g.gain.exponentialRampToValueAtTime(0.0001, t + up + down); };
+// air: noise through a resonant band that slides; tick: a relay click; hum: two detuned saws behind a sliding low-pass; thump: the low pulse; data: a burst of very short pulses
+const S = {
+  air(b, t, f0, f1, d, v, q = 2.5) { const n = b.a.createBufferSource(), p = b.a.createBiquadFilter(), g = b.a.createGain(); n.buffer = b.noise; n.loop = true; p.type = 'bandpass'; p.Q.value = q; p.frequency.setValueAtTime(f0, t); p.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, v * 4.2, d * 0.35, d * 0.65); n.connect(p).connect(g).connect(b.out); n.start(t, Math.random() * 0.5); n.stop(t + d + 0.05); },
+  tick(b, t, v = 0.22, f = 3400) { const n = b.a.createBufferSource(), p = b.a.createBiquadFilter(), g = b.a.createGain(); n.buffer = b.noise; p.type = 'bandpass'; p.frequency.value = f; p.Q.value = 5; env(g, t, v * 14, 0.0008, 0.02); n.connect(p).connect(g).connect(b.out); n.start(t, Math.random() * 0.8); n.stop(t + 0.05); },
+  hum(b, t, f0, f1, c0, c1, d, v) { const p = b.a.createBiquadFilter(), g = b.a.createGain(); p.type = 'lowpass'; p.Q.value = 6; p.frequency.setValueAtTime(c0, t); p.frequency.exponentialRampToValueAtTime(c1, t + d * 0.8); env(g, t, v * 0.75, d * 0.3, d * 0.7); p.connect(g).connect(b.out); for (const k of [1, 1.007, 1.498]) { const o = b.a.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * k, t); o.frequency.exponentialRampToValueAtTime(f1 * k, t + d * 0.8); o.connect(p); o.start(t); o.stop(t + d + 0.05); } },
+  thump(b, t, v = 0.4, f = 92) { const o = b.a.createOscillator(), g = b.a.createGain(); o.frequency.setValueAtTime(f * 1.7, t); o.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.13); env(g, t, v * 0.6, 0.004, 0.17); o.connect(g).connect(b.out); o.start(t); o.stop(t + 0.22); },
+  data(b, t, n, v, f = 2600) { for (let i = 0; i < n; i++) { const o = b.a.createOscillator(), m = b.a.createOscillator(), k = b.a.createGain(), g = b.a.createGain(), at = t + i * 0.021; o.frequency.value = f * (i % 2 ? 0.74 : 1); m.frequency.value = f * 1.41; k.gain.value = f * 1.3; m.connect(k).connect(o.frequency); env(g, at, v * 4, 0.001, 0.012); o.connect(g).connect(b.out); o.start(at); m.start(at); o.stop(at + 0.03); m.stop(at + 0.03); } },
+};
+const CUES = {
+  press: (b, t) => { S.tick(b, t, 0.2, 3800); S.thump(b, t, 0.12, 150); },
+  step: (b, t) => { S.tick(b, t, 0.13, 2500); S.air(b, t, 700, 3600, 0.2, 0.2); S.thump(b, t + 0.03, 0.24); },
+  open: (b, t) => { S.thump(b, t, 0.36, 70); S.hum(b, t, 48, 96, 160, 2600, 0.95, 0.15); S.air(b, t + 0.08, 500, 6200, 0.75, 0.13, 1.6); S.data(b, t + 0.62, 5, 0.026, 3100); },
+  close: (b, t) => { S.hum(b, t, 96, 40, 2200, 120, 0.6, 0.15); S.air(b, t, 5200, 380, 0.5, 0.14, 1.6); S.thump(b, t + 0.42, 0.34, 64); },
+  apart: (b, t) => { for (const d of [0, 0.055, 0.1]) S.tick(b, t + d, 0.1, 2100 + d * 9000); S.air(b, t + 0.1, 420, 4400, 0.42, 0.24, 1.8); S.hum(b, t + 0.1, 60, 84, 200, 1400, 0.45, 0.09); },
+  join: (b, t) => { S.air(b, t, 4200, 420, 0.32, 0.22, 1.8); for (const d of [0.27, 0.31]) S.tick(b, t + d, 0.24, 1700); S.thump(b, t + 0.31, 0.42, 82); },
+  pick: (b, t) => { S.data(b, t, 4, 0.045); S.tick(b, t, 0.1, 5200); },
+  drop: (b, t) => { S.data(b, t, 2, 0.035, 1500); S.tick(b, t + 0.03, 0.12, 1900); },
+  show: (b, t) => { S.air(b, t, 900, 5200, 0.26, 0.17, 3); S.data(b, t + 0.16, 3, 0.03, 3300); },
+  hide: (b, t) => { S.air(b, t, 4600, 700, 0.22, 0.17, 3); S.tick(b, t + 0.19, 0.12, 1500); },
+};
+function cue(name) { if (audio && bus) CUES[name](bus, audio.currentTime + 0.005); }
 
 /* ---------- model loading ---------- */
 var current = null; let library = [], failed = false, loadToken = 0, selected = null;
@@ -271,13 +295,13 @@ function goto(i, quiet) {
   if (def.timeline) { ctx.playing = true; if (s.time || i <= 0) ctx.time = s.time ? s.time[0] : 0; } $('tl').hidden = !def.timeline;
   for (const d of s.labels || []) { const sp = makeLabel(d.color); if (d.size) sp.setSize(d.size); overlay.add(sp); labels.push({ d, sp }); }
   $('say').textContent = i < 0 ? '' : s.say || ''; $('dots').replaceChildren(...def.steps.map((_, k) => { const d = el('button', k === i ? 'on' : ''); d.ariaLabel = `خطوة ${k + 1}`; if (k === i) d.ariaCurrent = 'step'; d.onclick = () => goto(k); return d; })); $('count').textContent = i < 0 ? '' : `خطوة ${i + 1} من ${n}`; def.onStep?.(ctx, i); drawInfo(); drawParts();
-  wave(); if (!quiet) (i < 0 ? beep(880, 330, 0.25) : beep());
+  wave(); if (!quiet) cue(i < 0 ? 'close' : ctx.prev < 0 ? 'open' : 'step');
 }
 const next = () => goto(current ? current.ctx.step + 1 : 0), prev = () => goto(current ? current.ctx.step - 1 : 0);
 // On the page there is no closed state, so the buttons run in a circle.
 const pageStep = d => { if (!current) return; const n = current.def.steps.length; goto((Math.max(0, current.ctx.step) + d + n) % n); };
 // Left pinch before starting walks through what the page is showing, so a search or a category also narrows the headset.
-function cycleModel() { const l = shown.length ? shown : library; if (!current) return; const i = l.findIndex(m => m.id === current.entry.id); if (l.length < 2 && i === 0) return; beep(520, 700); loadModel(l[(i + 1) % l.length].id); }
+function cycleModel() { const l = shown.length ? shown : library; if (!current) return; const i = l.findIndex(m => m.id === current.entry.id); if (l.length < 2 && i === 0) return; cue('step'); loadModel(l[(i + 1) % l.length].id); }
 
 /* ---------- what a part is for, and why it has that shape ---------- */
 // A model may explain its parts: info: { part: { name, use, why } }, or info: { part: 'otherPart' } when two parts share one text.
@@ -294,7 +318,7 @@ function drawParts() { const { def, ctx } = current, on = def.steps.some(s => s.
 const isApart = () => !!current && (current.apart === 1 || (current.apart === 0 && ((!current.def.apartAll && !!current.def.steps[current.ctx.step]?.explode) || Object.values(current.ctx.parts).some(p => p.moved))));
 function toggleApart() {
   if (!current) return; if (current.ctx.step < 0) goto(0, true); const open = !isApart(), parts = Object.values(current.ctx.parts); if (open) planApart(); current.apart = open ? 1 : -1;
-  for (const p of parts) p.moved = false; selected = null; wave(); beep(open ? 420 : 760, open ? 840 : 380, 0.16);
+  for (const p of parts) p.moved = false; selected = null; wave(); cue(open ? 'apart' : 'join');
 }
 function planApart() {
   const how = current.def.apart, hide = current.def.apartAll ? [] : current.def.steps[current.ctx.step]?.hide || [], all = new THREE.Box3(), off = {}, L = [];
@@ -463,6 +487,48 @@ const inputs = [0, 1].map(i => {
   h.ctrl.addEventListener('disconnected', () => { release(h, true); h.side = null; h.occ.count = 0; });
   h.ctrl.addEventListener('selectstart', () => press(h)); h.ctrl.addEventListener('selectend', () => release(h, false)); return h;
 });
+/* A skin of light over the user's real hands (MIT hand mesh from the WebXR Input Profiles project), driven by the headset's 25 joints. */
+// It also hides what is behind the hand, more exactly than the spheres, which stay as the fallback until the mesh is loaded.
+const TIPS = ['thumb-tip', 'index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip']; let glove = true; try { glove = localStorage.getItem('glove') !== '0'; } catch {}
+const SKIN_V = `
+#include <common>
+#include <skinning_pars_vertex>
+uniform vec3 uTips[5]; varying vec3 vN,vV; varying float vA,vTip,vPinch;
+void main(){
+ #include <beginnormal_vertex>
+ #include <skinbase_vertex>
+ #include <skinnormal_vertex>
+ #include <begin_vertex>
+ #include <skinning_vertex>
+ vA=position.y; vTip=0.; for(int i=0;i<5;i++){ vec3 d=position-uTips[i]; float g=exp(-dot(d,d)/.00013); vTip=max(vTip,g); if(i==0) vPinch=g; if(i==1) vPinch=max(vPinch,g); }
+ vec4 mv=modelViewMatrix*vec4(transformed,1.); vV=-mv.xyz; vN=normalMatrix*objectNormal; gl_Position=projectionMatrix*mv; }`;
+const SKIN_F = `
+uniform float uTime,uOn,uPinch; uniform vec3 uBlue,uEdge,uFocusC; varying vec3 vN,vV; varying float vA,vTip,vPinch;
+void main(){
+ float nv=abs(dot(normalize(vN),normalize(vV))), rim=pow(1.-nv,1.7), lines=smoothstep(.25,.75,.5+.5*sin(vA*2600.)), wrist=smoothstep(.074,.03,vA);
+ float run=exp(-pow((fract(uTime*.42)*.34-.16+vA)/.012,2.)); // a pulse that runs from the wrist to the fingertips
+ vec3 c=mix(uBlue*(.55+.5*nv),uEdge,clamp(rim*1.15+.16*lines+vTip*.55+run*.4,0.,1.)); float a=.36+.12*lines+.6*rim+vTip*.4+run*.22;
+ float p=vPinch*uPinch; c=mix(c,uFocusC*1.15,p*.85); a+=p*.5;
+ gl_FragColor=vec4(c,min(a,.96)*wrist*uOn);
+ #include <colorspace_fragment>
+}`;
+const gloves = {};
+for (const side of ['left', 'right']) new GLTFLoader().loadAsync(new URL(`./hand-${side}.glb`, location.href).href).then(({ scene: g }) => {
+  let mesh; g.traverse(o => { if (o.isSkinnedMesh) mesh = o; }); g.updateMatrixWorld(true); mesh.frustumCulled = false; const bones = {}; for (const b of mesh.skeleton.bones) bones[b.name] = b;
+  // three strips characters such as dots from names; the 25 joint names have none, so they match the headset's
+  const inv = mesh.matrixWorld.clone().invert(), tips = TIPS.map(n => bones[n].getWorldPosition(new V3()).applyMatrix4(inv));
+  const own = { uTips: { value: tips }, uOn: { value: 0 }, uPinch: { value: 0 } }, mat = new THREE.ShaderMaterial({ uniforms: { uTime: shared.uTime, uBlue: shared.uBlue, uEdge: shared.uEdge, uFocusC: shared.uFocusC, ...own }, vertexShader: SKIN_V, fragmentShader: SKIN_F, transparent: true, depthWrite: false });
+  const hide = new THREE.SkinnedMesh(mesh.geometry, new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 })); hide.bind(mesh.skeleton, mesh.bindMatrix); hide.frustumCulled = false; hide.renderOrder = -5; mesh.parent.add(hide); hide.position.copy(mesh.position); hide.quaternion.copy(mesh.quaternion); hide.scale.copy(mesh.scale);
+  mesh.material = mat; mesh.renderOrder = 5; g.visible = false; gloves[side] = { g, mesh, bones, own };
+}).catch(e => console.warn('hand mesh not loaded: ' + e));
+const pa = new V3(), pb = new V3();
+/** Put the skin on the tracked hand. Returns false while there is no mesh for it. */
+function wearGlove(h, dt) {
+  const w = h.isHand && gloves[h.side]; if (h.worn && h.worn !== w) h.worn.g.visible = false; h.worn = w || null; if (!w) return false; const j = h.hand.joints; if (w.g.parent !== h.hand) h.hand.add(w.g);
+  let seen = 0; for (const n in w.bones) { const q = j[n]; if (!q || q.visible === false) continue; w.bones[n].position.copy(q.position); w.bones[n].quaternion.copy(q.quaternion); seen++; } w.g.visible = seen > 20; if (seen <= 20) return true;
+  const e = 1 - Math.exp(-dt * 10); w.own.uOn.value += ((glove ? 1 : 0) - w.own.uOn.value) * e; w.mesh.visible = w.own.uOn.value > 0.01; pa.copy(j['thumb-tip'].position); pb.copy(j['index-finger-tip'].position); const near = Math.min(1, Math.max(0, 1 - (pa.distanceTo(pb) - 0.018) / 0.035)); w.own.uPinch.value += (near - w.own.uPinch.value) * Math.min(1, e * 2); return true;
+}
+function setGlove(on) { glove = on; try { localStorage.setItem('glove', on ? '1' : '0'); } catch {} }
 function handPose(h, pos, quat) {
   const j = h.hand.joints; const a = j['index-finger-tip'], b = j['thumb-tip'], w = j['wrist'];
   if (h.isHand && a && b && w) { a.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false); a.getWorldPosition(pos); pos.add(b.getWorldPosition(new V3())).multiplyScalar(0.5); w.getWorldQuaternion(quat); }
@@ -503,17 +569,18 @@ function release(h, lost) {
   for (const p of Object.values(current?.ctx.parts || {})) p.held = false;
   if (h.mode === 'two') { two = null; o.mode = 'used'; return; }
   if (h.mode === 'ui') { if (!lost && h.travel < 0.05) fire(h.btn); return; }
-  if (h.mode === 'move') { if (tap) { selected = selected && distTo(selected, h.p0) <= 0.04 ? null : h.at; beep(selected ? 620 : 440, selected ? 820 : 330, 0.07); } return; }
+  if (h.mode === 'move') { if (tap) { selected = selected && distTo(selected, h.p0) <= 0.04 ? null : h.at; cue(selected ? 'pick' : 'drop'); } return; }
   if (h.mode !== 'air' || !tap || clock - lastStep < 0.7) return;
   lastStep = clock; const idle = !current || current.ctx.step < 0;
   if (h.side === 'left') { idle ? cycleModel() : prev(); return; }
-  if (!idle && current.def.timeline && !current.ctx.playing) { current.ctx.playing = true; beep(500, 640, 0.07); return; } next();
+  if (!idle && current.def.timeline && !current.ctx.playing) { current.ctx.playing = true; cue('press'); return; } next();
 }
 const hp = new V3(), hq = new Q(), one = new V3(1, 1, 1), hm = new M4(), im = new M4(), ja = new V3(), jb = new V3();
 const CHAINS = ['thumb-metacarpal,thumb-phalanx-proximal,thumb-phalanx-distal,thumb-tip'].concat(['index', 'middle', 'ring', 'pinky'].map(f => ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'].map(s => `${f}-finger-${s}`).join(','))).map(s => ('wrist,' + s).split(','));
-function updateHands() {
+function updateHands(dt) {
   for (const h of inputs) {
-    if (h.isHand && renderer.xr.isPresenting) {
+    if (renderer.xr.isPresenting && wearGlove(h, dt)) h.occ.count = 0;
+    else if (h.isHand && renderer.xr.isPresenting) {
       let n = 0; const j = h.hand.joints;
       if (h.hand.visible !== false) for (const c of CHAINS) for (let k = 1; k < c.length; k++) {
         const a = j[c[k - 1]], b = j[c[k]]; if (!a || !b || !b.visible) continue; const r = (b.jointRadius || 0.008) * 1.05, r0 = Math.min((a.jointRadius || 0.008) * 1.05, r * 1.6);
@@ -522,7 +589,7 @@ function updateHands() {
     } else h.occ.count = 0;
     if (!h.down) continue; if (h.wait) { if (--h.wait === 0) begin(h); continue; } handPose(h, hp, hq); h.travel = Math.max(h.travel, hp.distanceTo(h.p0));
     // left pinch in the air held still for a second: show or hide the panel, wherever it is
-    if (h.mode === 'air' && h.side === 'left' && h.travel < 0.025 && clock - h.t0 > 0.9) { h.mode = 'used'; beep(620, 820, 0.06); showBoard(hidden); }
+    if (h.mode === 'air' && h.side === 'left' && h.travel < 0.025 && clock - h.t0 > 0.9) { h.mode = 'used'; showBoard(hidden); }
     if (h.mode === 'air' && h.side === 'left' && Math.abs(hp.y - h.p0.y) > 0.05) h.mode = 'dim';
     if (h.mode === 'dim') dimMat.opacity = Math.min(0.85, Math.max(0, h.dim0 + (h.p0.y - hp.y) * 2.5));
     if (h.mode === 'ui' && h.btn === knob.buttons[0] && h.travel > 0.03) h.mode = 'panel'; // the knob is also a handle
@@ -545,36 +612,61 @@ function updateHands() {
 /* ---------- the control panel, in the headset only ---------- */
 // Drawn once per change on a canvas; hover and pointer dots are separate meshes, so pointing costs nothing.
 const PX = 900, PM = 0.32 / PX, board = new THREE.Group(); board.visible = false; board.rotation.order = 'YXZ'; stage.add(board);
-function sheet(W, H) {
+// A sheet is three layers of light: a faint field, a blue echo of the drawing behind it for depth, and the drawing itself.
+const SHEET_V = 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
+const INK_F = `uniform sampler2D map; uniform float uTime,uShow,opacity,uEcho; uniform vec3 uBlue; varying vec2 u;
+void main(){ vec4 t=texture2D(map,u); float cut=uShow*1.06; if(u.y>cut) discard; float line=.86+.14*sin(u.y*900.-uTime*3.), band=smoothstep(.05,0.,cut-u.y)*step(uShow,.995);
+ vec3 c=mix(t.rgb,uBlue*1.25,uEcho); gl_FragColor=vec4(c+band*.4,t.a*opacity*mix(line,.5,uEcho));
+ #include <colorspace_fragment>
+}`;
+const FIELD_F = `uniform float uTime,uShow,uFoot,uRatio; uniform vec3 uBlue,uEdge; varying vec2 u;
+void main(){ float y=(u.y-uFoot)/(1.-uFoot), cut=uShow*1.06; if(y>cut) discard; float x=abs(u.x-.5)*2.;
+ float half_=y<0.?mix(.1,.97,smoothstep(0.,1.,u.y/uFoot)):.985; float side=smoothstep(half_,half_-.05,x); if(side<=0.) discard;
+ float lines=.5+.5*sin(u.y*uRatio*620.-uTime*2.2), sweep=exp(-pow((fract(uTime*.11)*1.5-.25-y)/.07,2.));
+ vec2 d=vec2((u.x-.5),max(u.y*uRatio+.02,.001)); float ray=.5+.5*sin(atan(d.x,d.y)*46.+sin(uTime*.3)*1.5); // rays from the round light below
+ float edge=smoothstep(.05,0.,half_-x)*step(0.,y), foot=y<0.?1.:exp(-y*9.), band=smoothstep(.04,0.,cut-y)*step(uShow,.995);
+ vec3 c=mix(vec3(.006,.05,.12),uBlue,clamp(.1+.16*lines+.16*ray*(1.-.6*y)+.3*sweep+.5*foot,0.,1.)); c=mix(c,uEdge,clamp(edge*.55+band,0.,1.));
+ float a=(y<0.?.26*u.y/uFoot:mix(.46,.26,y))*(.86+.14*lines)+edge*.3+band*.5+sweep*.05; gl_FragColor=vec4(c,a*side*smoothstep(1.,.985,y));
+ #include <colorspace_fragment>
+}`;
+const showing = { value: 0 }, FOOT = 0.05;
+function sheet(W, H, field) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(W * PM, H * PM), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.renderOrder = 7; board.add(m); return { m, cv, g: cv.getContext('2d'), W, H, buttons: [] };
+  const ink = echo => new THREE.ShaderMaterial({ uniforms: { map: { value: t }, uTime: shared.uTime, uBlue: shared.uBlue, uShow: field ? showing : { value: 1 }, opacity: { value: 1 }, uEcho: { value: echo } }, vertexShader: SHEET_V, fragmentShader: INK_F, transparent: true, depthWrite: false });
+  const w = W * PM, h = H * PM, geo = new THREE.PlaneGeometry(w, h), m = new THREE.Mesh(geo, ink(0)), e = new THREE.Mesh(geo, ink(1)); e.material.uniforms.opacity = { value: 0.42 }; e.position.z = -0.006; e.renderOrder = 6.8; m.renderOrder = 7; m.add(e); const mats = [m.material, e.material], geos = [geo];
+  if (field) { const fg = new THREE.PlaneGeometry(w * 1.05, h + FOOT), fm = new THREE.ShaderMaterial({ uniforms: { uTime: shared.uTime, uShow: showing, uBlue: shared.uBlue, uEdge: shared.uEdge, uFoot: { value: FOOT / (h + FOOT) }, uRatio: { value: (h + FOOT) / (w * 1.05) } }, vertexShader: SHEET_V, fragmentShader: FIELD_F, transparent: true, depthWrite: false }), b = new THREE.Mesh(fg, fm); b.position.set(0, -FOOT / 2, -0.014); b.renderOrder = 6.5; m.add(b); mats.push(fm); geos.push(fg); }
+  board.add(m); return { m, cv, g: cv.getContext('2d'), W, H, buttons: [], set opacity(v) { m.material.uniforms.opacity.value = v; e.material.uniforms.opacity.value = v * 0.42; }, get opacity() { return m.material.uniforms.opacity.value; }, redraw() { t.needsUpdate = true; }, free() { m.removeFromParent(); t.dispose(); for (const x of [...mats, ...geos]) x.dispose(); } };
 }
-let main = null, mainKey = '', hidden = false, lastUI = -1; const knob = sheet(170, 170);
+let main = null, mainKey = '', hidden = false,  lastUI = -1; const knob = sheet(170, 170);
 const lightAt = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: C.edge, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })); lightAt.renderOrder = 8; lightAt.visible = false; board.add(lightAt);
 const pen = (g, size, color, weight = 500) => { g.font = `${weight} ${size}px Alexandria,system-ui,Tahoma,sans-serif`; g.fillStyle = color; g.direction = 'rtl'; g.textBaseline = 'middle'; };
-function backing(q) { const g = q.g, l = g.createLinearGradient(0, 0, 0, q.H); g.clearRect(0, 0, q.W, q.H); l.addColorStop(0, 'rgba(2,12,24,.8)'); l.addColorStop(0.6, 'rgba(4,28,53,.86)'); l.addColorStop(1, 'rgba(18,66,114,.92)'); g.fillStyle = l; g.fillRect(0, 0, q.W, q.H); g.fillStyle = C.edge; g.fillRect(0, q.H - 6, q.W, 6); }
+// Only light is drawn; each letter carries a soft dark halo so that it stays readable in a bright room.
+function backing(q) { const g = q.g; g.clearRect(0, 0, q.W, q.H); g.shadowColor = 'rgba(0,10,26,.95)'; g.shadowBlur = 12; }
 function litButton(q, x, y, w, h, text, act, rgb = '55,138,221') {
-  const g = q.g, l = g.createLinearGradient(0, y + h, 0, y); l.addColorStop(0, `rgba(${rgb},.75)`); l.addColorStop(1, `rgba(${rgb},.16)`); g.fillStyle = l; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w - 14, y + h); g.lineTo(x + 14, y + h); g.fill();
-  g.fillStyle = `rgb(${rgb})`; g.fillRect(x + 14, y + h - 5, w - 28, 5); pen(g, 40, '#fff', 600); g.textAlign = 'center'; g.fillText(text, x + w / 2, y + h / 2); q.buttons.push({ x, y, w, h, act });
+  const g = q.g, l = g.createLinearGradient(0, y + h, 0, y); l.addColorStop(0, `rgba(${rgb},.62)`); l.addColorStop(0.55, `rgba(${rgb},.2)`); l.addColorStop(1, `rgba(${rgb},.03)`); g.fillStyle = l; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w - 14, y + h); g.lineTo(x + 14, y + h); g.fill();
+  g.fillStyle = `rgb(${rgb})`; g.fillRect(x + 14, y + h - 5, w - 28, 5); let z = 41; do pen(g, --z, '#fff', 600); while (g.measureText(text).width > w - 44 && z > 26); g.textAlign = 'center'; g.fillText(text, x + w / 2, y + h / 2); q.buttons.push({ x, y, w, h, act });
 }
 function wrap(g, text, max) { const out = ['']; for (const w of text.split(' ')) { const t = out.at(-1) ? out.at(-1) + ' ' + w : w; if (g.measureText(t).width > max && out.at(-1)) out.push(w); else out[out.length - 1] = t; } return out; }
+function footer(q, y, open) {
+  const w = (PX - 80 - 40) / 3; litButton(q, 40, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
+  litButton(q, 40 + (w + 20) * 2, y, w, 108, 'رجوع للموقع', leave); litButton(q, 60 + w, y, w, 108, glove ? 'إيدي عادية' : 'إيدي هولوجرام', () => setGlove(!glove)); litButton(q, 40, y, w, 108, 'إخفاء اللوحة', () => showBoard(false)); q.redraw();
+}
 function drawBoard() {
-  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
+  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name, glove].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
   const n = def.steps.length, ROW = 106, TOP = 104, H = TOP + n * ROW + 24 + 118 + 20 + 108 + 40;
-  if (!main || main.H !== H) { if (main) { board.remove(main.m); main.m.geometry.dispose(); main.m.material.map.dispose(); main.m.material.dispose(); } main = sheet(PX, H); }
+  if (!main || main.H !== H) { main?.free(); main = sheet(PX, H, true); }
   const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 38, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار مرحلة عشان تبدأ' : 'المراحل', PX - 40, 58);
   def.steps.forEach((s, i) => {
     const y = TOP + i * ROW, on = i === ctx.step; if (on) { g.fillStyle = 'rgba(239,159,39,.2)'; g.fillRect(24, y + 4, PX - 48, ROW - 8); g.fillStyle = C.focus; g.fillRect(PX - 32, y + 4, 8, ROW - 8); }
     pen(g, 46, on ? C.focus : C.edge, 700); g.textAlign = 'center'; g.fillText(String(i + 1), PX - 78, y + ROW / 2); let size = 35, l; do { pen(g, size, on ? '#fff' : '#cfe2f5', on ? 600 : 400); l = wrap(g, s.say || '', PX - 175); size -= 2; } while (l.length > 2 && size > 24);
     g.textAlign = 'right'; l.forEach((t, k) => g.fillText(t, PX - 128, y + ROW / 2 + (k - (l.length - 1) / 2) * 44)); q.buttons.push({ x: 24, y, w: PX - 48, h: ROW, act: () => goto(i) });
   });
-  let y = TOP + n * ROW + 24; litButton(q, 40, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
-  litButton(q, PX / 2 + 10, y, PX / 2 - 50, 108, 'رجوع للموقع', leave); litButton(q, 40, y, PX / 2 - 50, 108, 'إخفاء اللوحة', () => showBoard(false)); q.m.material.map.needsUpdate = true;
+  footer(q, TOP + n * ROW + 24, open);
 }
 // Models that explain their parts have many steps: a grid of short names, then the text of the part in hand.
 function drawInfoBoard(info, open) {
   const { def, ctx } = current, n = def.steps.length, COLS = 4, CW = (PX - 48) / COLS, CH = 80, TOP = 92, rows = Math.ceil(n / COLS), CARD = TOP + rows * CH + 14, H = CARD + 500 + 118 + 20 + 108 + 40;
-  if (!main || main.H !== H) { if (main) { board.remove(main.m); main.m.geometry.dispose(); main.m.material.map.dispose(); main.m.material.dispose(); } main = sheet(PX, H); }
+  if (!main || main.H !== H) { main?.free(); main = sheet(PX, H, true); }
   const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 36, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار جزء عشان تبدأ' : 'الأجزاء', PX - 40, 50);
   def.steps.forEach((s, i) => {
     const x = PX - 24 - (i % COLS + 1) * CW, y = TOP + Math.floor(i / COLS) * CH, on = i === ctx.step; if (on) { g.fillStyle = 'rgba(239,159,39,.24)'; g.fillRect(x + 4, y + 4, CW - 8, CH - 8); } g.fillStyle = on ? C.focus : 'rgba(55,138,221,.7)'; g.fillRect(x + 12, y + CH - 8, CW - 24, on ? 5 : 2);
@@ -585,15 +677,14 @@ function drawInfoBoard(info, open) {
     pen(g, 40, C.focus, 700); g.textAlign = 'right'; g.fillText(info.name, PX - 40, y); let size = 33, L; do { size -= 1; pen(g, size, '#fff', 400); L = INFO.filter(([k]) => info[k]).map(([k, t]) => [t, wrap(g, info[k], PX - 80)]); } while (L.reduce((a, [, l]) => a + l.length * size * 1.42 + size * 1.7, 0) > 430 && size > 20);
     y += 48; for (const [t, l] of L) { pen(g, size - 2, C.edge, 600); g.textAlign = 'right'; g.fillText(t, PX - 40, y); y += size * 1.45; pen(g, size, '#fff', 400); for (const x of l) { g.fillText(x, PX - 40, y); y += size * 1.42; } y += size * 0.35; }
   } else if (say) { pen(g, 38, '#fff', 500); g.textAlign = 'right'; wrap(g, say, PX - 80).forEach((t, k) => g.fillText(t, PX - 40, y + 10 + k * 54)); }
-  y = CARD + 500; litButton(q, 40, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
-  litButton(q, PX / 2 + 10, y, PX / 2 - 50, 108, 'رجوع للموقع', leave); litButton(q, 40, y, PX / 2 - 50, 108, 'إخفاء اللوحة', () => showBoard(false)); q.m.material.map.needsUpdate = true;
+  footer(q, CARD + 500, open);
 }
 { // a round light under the panel: moves with it, and stays in its place when the panel is hidden
-  const g = knob.g; g.beginPath(); g.arc(85, 85, 76, 0, Math.PI * 2); g.fillStyle = 'rgba(4,28,53,.88)'; g.fill(); g.lineWidth = 7; g.strokeStyle = C.edge; g.stroke(); pen(g, 39, '#fff', 600); g.textAlign = 'center'; g.fillText('اللوحة', 85, 88); knob.buttons.push({ x: 0, y: 0, w: 170, h: 170, act: () => showBoard(hidden, true) });
+  const g = knob.g; g.beginPath(); g.arc(85, 85, 76, 0, Math.PI * 2); const l = g.createRadialGradient(85, 85, 10, 85, 85, 76); l.addColorStop(0, 'rgba(6,34,66,.62)'); l.addColorStop(1, 'rgba(55,138,221,.5)'); g.fillStyle = l; g.fill(); g.lineWidth = 6; g.strokeStyle = C.edge; g.stroke(); pen(g, 39, '#fff', 600); g.textAlign = 'center'; g.fillText('اللوحة', 85, 88); knob.buttons.push({ x: 0, y: 0, w: 170, h: 170, act: () => showBoard(hidden, true) });
 }
 let hidAt = -9; // after hiding, the knob beats for two seconds
 // From the knob the panel opens where it was left; from the held pinch it comes to the user.
-function showBoard(on, stay) { hidden = !on; if (on && !stay) placeBoard(); if (!on) hidAt = clock; }
+function showBoard(on, stay) { hidden = !on; cue(on ? 'show' : 'hide'); if (on && !stay) placeBoard(); if (!on) hidAt = clock; }
 // Left of the model as seen from where the user stands now, within reach, facing the eyes.
 const eyeAt = new V3(), sideV = new V3(), backV = new V3();
 function placeBoard() {
@@ -601,7 +692,7 @@ function placeBoard() {
   board.position.copy(stage.position).addScaledVector(sideV, current?.def.info ? 0.52 : 0.36).addScaledVector(backV, 0.03); board.position.y += 0.29; stage.worldToLocal(board.position); board.scale.setScalar(1); board.lookAt(eyeAt);
 }
 function placeKnob() { if (main) knob.m.position.set(0, -main.H / 2 * PM - 0.042, 0.004); knob.m.lookAt(eyeAt); }
-const leave = () => { beep(700, 300, 0.2); renderer.xr.getSession()?.end(); };
+const leave = () => { cue('close'); renderer.xr.getSession()?.end(); };
 const uiP = new V3(), uiD = new V3(), uiI = new M4(), sheets = () => hidden || !main ? [knob] : [knob, main];
 /** What a hand is on: near (touching) or by its ray. b is the button there, or null on the bare panel. */
 function uiAt(h, p) {
@@ -615,10 +706,10 @@ function uiAt(h, p) {
     if (t < 2 && !(h.isHand && t < (q === knob ? 0.12 : 0.24))) far = find(uiP.x + uiD.x * t, uiP.y + uiD.y * t);
   } return far;
 }
-function fire(b) { if (clock - lastUI < 0.35) return; lastUI = clock; beep(620, 820, 0.06); b.act(); }
+function fire(b) { if (clock - lastUI < 0.35) return; lastUI = clock; cue('press'); b.act(); }
 const tip = new V3();
 function updateBoard(dt) {
-  board.visible = renderer.xr.isPresenting && !!current; knob.m.visible = board.visible; if (!board.visible) return; drawBoard(); main.m.visible = !hidden; let hot = null, hotQ = null, close = false;
+  board.visible = renderer.xr.isPresenting && !!current; knob.m.visible = board.visible; if (!board.visible) return; drawBoard(); showing.value += Math.sign((hidden ? 0 : 1) - showing.value) * Math.min(Math.abs((hidden ? 0 : 1) - showing.value), dt * 3.2); main.m.visible = showing.value > 0.01; let hot = null, hotQ = null, close = false;
   eyeAt.copy(renderer.xr.getCamera().position); inputs.forEach((h, i) => {
     const hand = plateMat.uniforms.uHand.value[i]; h.dot.visible = false; if (!h.side) { hand.y = 99; return; } handPose(h, tip, tmpQ); hand.copy(tip); knob.m.getWorldPosition(uiD); if (tip.distanceTo(uiD) < 0.14) close = true;
     const u = h.wait || h.mode === 'move' && h.down || h.mode === 'two' && h.down ? null : uiAt(h, tip);
@@ -630,7 +721,7 @@ function updateBoard(dt) {
     for (const q of sheets()) { uiP.copy(tip).applyMatrix4(uiI.copy(q.m.matrixWorld).invert()); const x = uiP.x / PM + q.W / 2, y = q.H / 2 - uiP.y / PM; b = q.buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); if (b && Math.abs(uiP.z) < 0.09) { z = uiP.z - 0.006; if (z < 0.05 && z > -0.04) { hot = b; hotQ = q; } break; } b = null; }
     if (b && h.zb === b && h.z > 0 && z <= 0 && z > -0.06) { h.poked = clock; fire(b); } h.z = z; h.zb = b;
   });
-  if (!close) placeKnob(); const k = hotQ === knob; knob.m.material.opacity += ((k ? 1 : hidden ? 0.75 : 0.6) - knob.m.material.opacity) * (1 - Math.exp(-dt * 12)); const call = clock - hidAt < 2; if (call) knob.m.material.opacity = 1; knob.m.scale.setScalar(call ? 1.15 + 0.2 * Math.sin((clock - hidAt) * 9) : k ? 1.15 : 1);
+  if (!close) placeKnob(); const k = hotQ === knob; knob.opacity += ((k ? 1 : hidden ? 0.8 : 0.7) - knob.opacity) * (1 - Math.exp(-dt * 12)); const call = clock - hidAt < 2; if (call) knob.opacity = 1; knob.m.scale.setScalar(call ? 1.15 + 0.2 * Math.sin((clock - hidAt) * 9) : k ? 1.15 : 1);
   lightAt.visible = !!hot && hotQ === main; if (lightAt.visible) { main.m.add(lightAt); lightAt.scale.set(hot.w * PM, hot.h * PM, 1); lightAt.position.set((hot.x + hot.w / 2 - PX / 2) * PM, (main.H / 2 - hot.y - hot.h / 2) * PM, 0.001); }
 }
 for (const h of inputs) { h.dot = new THREE.Mesh(new THREE.RingGeometry(0.003, 0.0055, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false })); h.dot.renderOrder = 9; h.dot.visible = false; board.add(h.dot); }
@@ -638,10 +729,10 @@ for (const h of inputs) { h.dot = new THREE.Mesh(new THREE.RingGeometry(0.003, 0
 /* ---------- mixed reality session ---------- */
 let needPlace = false;
 async function enter() {
-  audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+  audio ??= new (window.AudioContext || window.webkitAudioContext)(); bus ??= soundBus(audio); audio.resume();
   const session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'layers'] });
   renderer.xr.setFramebufferScaleFactor(Number(params.get('q')) || 1.2); await renderer.xr.setSession(session);
-  scene.background = null; dome.visible = true; plateMat.uniforms.uFloor.value.set(-2, -1); for (const v of plateMat.uniforms.uHand.value) v.y = 99; needPlace = true; hidden = false; goto(-1, true);
+  scene.background = null; dome.visible = true; plateMat.uniforms.uFloor.value.set(-2, -1); for (const v of plateMat.uniforms.uHand.value) v.y = 99; needPlace = true; hidden = false; showing.value = 0; goto(-1, true);
   session.addEventListener('end', () => { scene.background = DESK_BG; dome.visible = false; for (const v of plateMat.uniforms.uHand.value) v.y = 99; seen = ''; stage.position.set(0, 0.9, 0); stage.rotation.set(0, 0, 0); stage.scale.setScalar(1); for (const h of inputs) { h.down = false; h.occ.count = 0; } two = null; resize(); frameDesktop(); goto(0, true); });
 }
 function place(frame) {
@@ -672,7 +763,7 @@ $('enter').disabled = $('enter').hidden = !ok || !library.length; $('noxr').hidd
 window.__mr = {
   goto, next, prev, loadModel, enter, stage, free, seek, get selected() { return selected; }, inputs, dimMat, renderer, startLoop: () => renderer.setAnimationLoop(loop),
   get current() { return current; }, get library() { return library; }, get shown() { return shown.map(m => m.id); }, get cut() { return cut; },
-  strip, look, draw, eye, route, toggleApart, board, get main() { return main; }, knob, plateMat, get panelHidden() { return hidden; }, get apart() { return isApart(); },
+  strip, look, draw, eye, route, toggleApart, board, get main() { return main; }, knob, plateMat, gloves, CUES, soundBus, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
   frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) { look(1 / 30); update(1 / 30); } orbit.update(); return draw(); },
 };
 window.__ready = true;
