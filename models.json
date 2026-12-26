@@ -3,8 +3,8 @@
   "models": [
     {
       "id": "neural-network",
-      "title": "إزاي الشبكة العصبية بتقرا خط إيدك؟",
-      "version": 1,
+      "title": "إزاي الكمبيوتر بيقرا خط إيدك؟",
+      "version": 2,
       "category": "ذكاء صناعي",
       "tags": [
         "شبكة عصبية",
@@ -42,12 +42,12 @@
         {
           "title": "3Blue1Brown: But what is a Neural Network?",
           "url": "https://3blue1brown.com/lessons/neural-networks",
-          "used": "شكل الشبكة 784 و16 و16 و10، ومعنى الأوزان والانحياز، وعدد الأرقام 13002"
+          "used": "معنى الأوزان والانحياز، وفكرة إن الرقم حتت بتتجمع. شبكتنا أصغر: 784 و16 و10"
         },
         {
           "title": "3Blue1Brown: Gradient descent",
           "url": "https://www.3blue1brown.com/lessons/gradient-descent",
-          "used": "البداية العشوائية، النزول، حجم الخطوة، والامتحان على صور جديدة"
+          "used": "البداية العشوائية، النزول مع الميل، حجم الخطوة، والامتحان على صور جديدة"
         },
         {
           "title": "CS231n: Linear classification",
@@ -57,14 +57,15 @@
         {
           "title": "Li وزملاته: Visualizing the Loss Landscape of Neural Nets",
           "url": "https://arxiv.org/abs/1712.09913",
-          "used": "طريقة رسم أرض الغلط على أهم اتجاهين في رحلة التدريب"
+          "used": "فكرة رسم أرض الغلط على اتجاهين من رحلة التدريب"
         },
         {
-          "title": "كود تدريب الشبكة",
-          "url": "https://github.com/Samyyusif/mr-reels/blob/main/models/neural-network/train.py",
-          "used": "الدقة عند كل محطة، وتجربة الـ300 صورة، والأوزان المعروضة"
+          "title": "كود التجارب كلها",
+          "url": "https://github.com/Samyyusif/mr-reels/blob/main/models/neural-network/experiments.py",
+          "used": "كل نسخة فاشلة وكل نسبة في الدرس: 48.4%، 91.5%، 91.4%، 96.3%، و300 صورة، والركن"
         }
-      ]
+      ],
+      "strip": 2
     },
     {
       "id": "car-engine",
