@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 13;
+export const ENGINE_VERSION = 14;
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -177,57 +177,24 @@ function makeLabel(color = C.cream) {
 const nameTag = makeLabel(); nameTag.position.y = 0.12; stage.add(nameTag);
 
 /* ---------- sound ---------- */
-// Machine sounds, no melody: filtered air, relay ticks, a low energy pulse and a short metallic room. Built from code, no files.
-let audio, bus;
+// Original recordings made for this library (sounds/): thin tones between 3 and 12 kHz whose pitch jumps in steps, short puffs of air and quiet ticks.
+// They sit above the band of a voice, and the longest lasts about a second. 'step' has three versions that take turns.
+let audio, bus, turn = 0; const SOUNDS = ['open', 'close', 'step1', 'step2', 'step3', 'apart', 'join', 'pick', 'drop', 'press', 'show', 'hide', 'bed'], LOUD = 1.5, LOOP = 16; let files;
+const fetchSounds = () => files ??= Object.fromEntries(SOUNDS.map(n => [n, fetch(new URL(`sounds/${n}.${n === 'bed' ? 'mp3' : 'wav'}?v=${ENGINE_VERSION}`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).catch(e => { console.warn('sound', n, e); return null; })]));
 function soundBus(a) {
-  const out = a.createGain(), dry = a.createGain(), wet = a.createGain(), room = a.createConvolver(), lim = a.createDynamicsCompressor(), n = Math.floor(a.sampleRate * 0.5), ir = a.createBuffer(2, n, a.sampleRate), noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2) * (i < 90 ? i / 90 : 1); }
-  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  room.buffer = ir; lim.threshold.value = -14; lim.ratio.value = 6; wet.gain.value = 0.3; out.connect(dry).connect(lim); out.connect(room).connect(wet).connect(lim); lim.connect(a.destination); return { a, out, noise, lim };
+  const out = a.createGain(), b = { a, out, buf: {}, ready: null }; out.gain.value = LOUD; out.connect(a.destination);
+  b.ready = Promise.all(Object.entries(fetchSounds()).map(async ([n, f]) => { const d = await f; if (d) try { b.buf[n] = await a.decodeAudioData(d.slice(0)); } catch (e) { console.warn('sound', n, e); } })); return b;
 }
-const env = (g, t, v, up, down) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + up); g.gain.exponentialRampToValueAtTime(0.0001, t + up + down); };
-// air: noise through a resonant band that slides; tick: a relay click; hum: two detuned saws behind a sliding low-pass; thump: the low pulse; data: a burst of very short pulses
-const S = {
-  air(b, t, f0, f1, d, v, q = 2.5) { const n = b.a.createBufferSource(), p = b.a.createBiquadFilter(), g = b.a.createGain(); n.buffer = b.noise; n.loop = true; p.type = 'bandpass'; p.Q.value = q; p.frequency.setValueAtTime(f0, t); p.frequency.exponentialRampToValueAtTime(f1, t + d); env(g, t, v * 4.2, d * 0.35, d * 0.65); n.connect(p).connect(g).connect(b.out); n.start(t, Math.random() * 0.5); n.stop(t + d + 0.05); },
-  tick(b, t, v = 0.22, f = 3400) { const n = b.a.createBufferSource(), p = b.a.createBiquadFilter(), g = b.a.createGain(); n.buffer = b.noise; p.type = 'bandpass'; p.frequency.value = f; p.Q.value = 5; env(g, t, v * 14, 0.0008, 0.02); n.connect(p).connect(g).connect(b.out); n.start(t, Math.random() * 0.8); n.stop(t + 0.05); },
-  hum(b, t, f0, f1, c0, c1, d, v) { const p = b.a.createBiquadFilter(), g = b.a.createGain(); p.type = 'lowpass'; p.Q.value = 6; p.frequency.setValueAtTime(c0, t); p.frequency.exponentialRampToValueAtTime(c1, t + d * 0.8); env(g, t, v * 0.75, d * 0.3, d * 0.7); p.connect(g).connect(b.out); for (const k of [1, 1.007, 1.498]) { const o = b.a.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * k, t); o.frequency.exponentialRampToValueAtTime(f1 * k, t + d * 0.8); o.connect(p); o.start(t); o.stop(t + d + 0.05); } },
-  thump(b, t, v = 0.4, f = 92) { const o = b.a.createOscillator(), g = b.a.createGain(); o.frequency.setValueAtTime(f * 1.7, t); o.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.13); env(g, t, v * 0.6, 0.004, 0.17); o.connect(g).connect(b.out); o.start(t); o.stop(t + 0.22); },
-  data(b, t, n, v, f = 2600) { for (let i = 0; i < n; i++) { const o = b.a.createOscillator(), m = b.a.createOscillator(), k = b.a.createGain(), g = b.a.createGain(), at = t + i * 0.021; o.frequency.value = f * (i % 2 ? 0.74 : 1); m.frequency.value = f * 1.41; k.gain.value = f * 1.3; m.connect(k).connect(o.frequency); env(g, at, v * 4, 0.001, 0.012); o.connect(g).connect(b.out); o.start(at); m.start(at); o.stop(at + 0.03); m.stop(at + 0.03); } },
-};
-const CUES = {
-  press: (b, t) => { S.tick(b, t, 0.2, 3800); S.thump(b, t, 0.12, 150); },
-  step: (b, t) => { S.tick(b, t, 0.13, 2500); S.air(b, t, 700, 3600, 0.2, 0.2); S.thump(b, t + 0.03, 0.24); },
-  open: (b, t) => { S.thump(b, t, 0.36, 70); S.hum(b, t, 48, 96, 160, 2600, 0.95, 0.15); S.air(b, t + 0.08, 500, 6200, 0.75, 0.13, 1.6); S.data(b, t + 0.62, 5, 0.026, 3100); },
-  close: (b, t) => { S.hum(b, t, 96, 40, 2200, 120, 0.6, 0.15); S.air(b, t, 5200, 380, 0.5, 0.14, 1.6); S.thump(b, t + 0.42, 0.34, 64); },
-  apart: (b, t) => { for (const d of [0, 0.055, 0.1]) S.tick(b, t + d, 0.1, 2100 + d * 9000); S.air(b, t + 0.1, 420, 4400, 0.42, 0.24, 1.8); S.hum(b, t + 0.1, 60, 84, 200, 1400, 0.45, 0.09); },
-  join: (b, t) => { S.air(b, t, 4200, 420, 0.32, 0.22, 1.8); for (const d of [0.27, 0.31]) S.tick(b, t + d, 0.24, 1700); S.thump(b, t + 0.31, 0.42, 82); },
-  pick: (b, t) => { S.data(b, t, 4, 0.045); S.tick(b, t, 0.1, 5200); },
-  drop: (b, t) => { S.data(b, t, 2, 0.035, 1500); S.tick(b, t + 0.03, 0.12, 1900); },
-  show: (b, t) => { S.air(b, t, 900, 5200, 0.26, 0.17, 3); S.data(b, t + 0.16, 3, 0.03, 3300); },
-  hide: (b, t) => { S.air(b, t, 4600, 700, 0.22, 0.17, 3); S.tick(b, t + 0.19, 0.12, 1500); },
-};
-/* the room tone: a quiet machine that runs while the headset is on. It stays out of the band where speech lives (about 400 Hz to 4 kHz),
-   so a voice over it stays clear. Low hum with slow beating, thin moving air above the voice, and now and then a far signal. */
-let bedOn = true, bed = null, nextSignal = 0; try { bedOn = localStorage.getItem('bed') !== '0'; } catch {}
-const BED = 0.5;
-function makeBed(b, t) {
-  const a = b.a, g = a.createGain(), stop = [], run = n => { n.start(t); stop.push(n); return n; }; g.gain.value = 0.0001; g.connect(b.lim);
-  const lfo = (rate, depth, to) => { const o = a.createOscillator(), k = a.createGain(); o.frequency.value = rate; k.gain.value = depth; o.connect(k).connect(to); run(o); };
-  const low = a.createBiquadFilter(), body = a.createGain(); low.type = 'lowpass'; low.frequency.value = 270; low.Q.value = 3; body.gain.value = 0.075; low.connect(body).connect(g); lfo(0.07, 70, low.frequency); lfo(0.11, 0.018, body.gain);
-  for (const [f, v] of [[55, 0.4], [55.35, 0.4], [110.4, 0.7], [110.9, 0.6], [165.2, 0.6], [220.7, 0.35]]) { const o = a.createOscillator(), k = a.createGain(); o.type = 'sawtooth'; o.frequency.value = f; k.gain.value = v; o.connect(k).connect(low); run(o); }
-  for (const [f, side, rate] of [[6200, -0.7, 0.053], [8400, 0.7, 0.037]]) { const n = a.createBufferSource(), p = a.createBiquadFilter(), k = a.createGain(), w = a.createStereoPanner(); n.buffer = b.noise; n.loop = true; p.type = 'bandpass'; p.frequency.value = f; p.Q.value = 5; k.gain.value = 0.085; w.pan.value = side; n.connect(p).connect(k).connect(w).connect(g); lfo(rate, 900, p.frequency); lfo(rate * 1.7, 0.045, k.gain); run(n); }
-  return { g, end(at) { for (const n of stop) n.stop(at); } };
-}
-/** A far signal, soft and to one side: a short run of pulses, or a slow breath of air. */
-function signal(b, t) { const w = b.a.createStereoPanner(), far = { a: b.a, noise: b.noise, out: w }; w.pan.value = Math.random() * 1.6 - 0.8; w.connect(b.out); Math.random() < 0.6 ? S.data(far, t, 3 + Math.floor(Math.random() * 5), 0.017, 4300 + Math.random() * 2200) : S.air(far, t, 4800, 8800, 1.6, 0.034, 4); setTimeout(() => w.disconnect(), 4000); }
+function play(b, name, loop) { const n = b.a.createBufferSource(), g = b.a.createGain(); if (!b.buf[name]) return null; n.buffer = b.buf[name]; if (loop) { n.loop = true; if (n.buffer.duration > LOOP + 0.01) { n.loopStart = 0.02; n.loopEnd = Math.min(LOOP + 0.02, n.buffer.duration); } } n.connect(g).connect(b.out); n.start(); return { n, g }; }
+function cue(name) { if (audio && bus) play(bus, name === 'step' ? 'step' + (1 + turn++ % 3) : name); }
+/* the room tone: a low hum with quiet data ticks, a loop with no seam. It runs while the headset is on. */
+let bedOn = true, bed = null, bedWant = false; try { bedOn = localStorage.getItem('bed') !== '0'; } catch {}
 function tone(on) {
-  if (!audio || !bus) return; const t = audio.currentTime;
-  if (on && !bed) { bed = makeBed(bus, t); bed.g.gain.exponentialRampToValueAtTime(BED, t + 2.5); nextSignal = t + 5; }
-  else if (!on && bed) { bed.g.gain.cancelScheduledValues(t); bed.g.gain.setTargetAtTime(0, t, 0.25); bed.end(t + 1.5); bed = null; }
+  if (!audio || !bus) return; bedWant = on; const t = audio.currentTime;
+  if (on && !bed) { if (!bus.buf.bed) { bus.ready.then(() => { if (bedWant && !bed && bus.buf.bed) tone(true); }); return; } bed = play(bus, 'bed', true); bed.g.gain.setValueAtTime(0.0001, t); bed.g.gain.exponentialRampToValueAtTime(1, t + 2.5); }
+  else if (!on && bed) { bed.g.gain.cancelScheduledValues(t); bed.g.gain.setTargetAtTime(0, t, 0.25); bed.n.stop(t + 1.5); bed = null; }
 }
 function setBed(on) { bedOn = on; try { localStorage.setItem('bed', on ? '1' : '0'); } catch {} tone(on); }
-function runBed() { if (!bed || audio.currentTime < nextSignal) return; signal(bus, audio.currentTime + 0.02); nextSignal = audio.currentTime + 5 + Math.random() * 8; }
-function cue(name) { if (audio && bus) CUES[name](bus, audio.currentTime + 0.005); }
 
 /* ---------- model loading ---------- */
 var current = null; let library = [], failed = false, loadToken = 0, selected = null;
@@ -811,7 +778,7 @@ function place(frame) {
 let lastT = 0;
 function loop(t, frame) {
   const dt = lastT ? (t - lastT) / 1000 : 0.016; lastT = t; if (frame && needPlace) place(frame);
-  if (renderer.xr.isPresenting) { dome.position.copy(renderer.xr.getCamera().position); runBed(); update(dt); renderer.render(scene, camera); return; }
+  if (renderer.xr.isPresenting) { dome.position.copy(renderer.xr.getCamera().position); update(dt); renderer.render(scene, camera); return; }
   look(Math.min(dt, 0.1)); if (dt < 0.5) pace(dt); if (atHome() && scrollY > $('hero').offsetHeight) return; orbit.update(); update(dt); draw();
 }
 
@@ -827,12 +794,12 @@ library = (await (await fetch('./models.json?t=' + Date.now(), { cache: 'no-stor
 await Promise.all([document.fonts.load('600 40px Alexandria', 'ليه'), document.fonts.load('600 40px Alexandria', '12')]).catch(() => {});
 setTitle('brand', 'مكتبة الهولوجرام'); if (!library.length) $('none').textContent = 'المكتبة لسه فاضية.'; drawChips(); drawList(); $('q').oninput = drawList;
 await route();
-const ok = await navigator.xr?.isSessionSupported('immersive-ar').catch(() => false);
+const ok = await navigator.xr?.isSessionSupported('immersive-ar').catch(() => false); if (ok) fetchSounds();
 $('enter').disabled = $('enter').hidden = !ok || !library.length; $('noxr').hidden = ok; resize();
 window.__mr = {
   goto, next, prev, loadModel, enter, stage, free, seek, get selected() { return selected; }, inputs, dimMat, renderer, startLoop: () => renderer.setAnimationLoop(loop),
   get current() { return current; }, get library() { return library; }, get shown() { return shown.map(m => m.id); }, get cut() { return cut; },
-  strip, look, draw, eye, route, toggleApart, toScreen(v) { const keep = camera.position.clone(); swayed(); camera.updateMatrixWorld(); v.project(camera); camera.position.copy(keep); camera.lookAt(orbit.target); camera.updateMatrixWorld(); const b = view.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, board, get main() { return main; }, knob, plateMat, gloves, CUES, soundBus, makeBed, signal, BED, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
+  strip, look, draw, eye, route, toggleApart, toScreen(v) { const keep = camera.position.clone(); swayed(); camera.updateMatrixWorld(); v.project(camera); camera.position.copy(keep); camera.lookAt(orbit.target); camera.updateMatrixWorld(); const b = view.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, board, get main() { return main; }, knob, plateMat, gloves, cue, get sound() { return { audio, bus, bed }; }, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
   frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) { look(1 / 30); update(1 / 30); } orbit.update(); return draw(); },
 };
 window.__ready = true;
