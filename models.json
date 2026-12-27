@@ -3,10 +3,12 @@
   "models": [
     {
       "id": "processor",
-      "title": "إزاي البروسيسور بيشتغل من جوّه؟",
-      "version": 1,
+      "title": "إزاي البروسيسور بيشتغل؟",
+      "version": 2,
       "category": "إلكترونيات",
       "tags": [
+        "لعبة",
+        "نجمتين",
         "معالج",
         "بروسيسور",
         "معالجات",
@@ -23,17 +25,7 @@
         {
           "title": "ATmega328/P • Atmel 42735B",
           "url": "https://docs.arduino.cc/resources/datasheets/Atmel-42735-8-bit-AVR-Microcontroller-ATmega328-328P_Datasheet.pdf",
-          "used": "شكل 32A ص ٤٣٦، النواة والتوقيت ص ٢٥ و٣١، الذاكرة والمقارنة والقفز"
-        },
-        {
-          "title": "Andrew Zonenberg • ATmega328P-AU",
-          "url": "https://happytrees.org/dieshots/Atmel_-_ATMEGA328P",
-          "used": "مقاس السيليكون وشكل الشريحة. رسم هندسي من غير استخدام الصورة"
-        },
-        {
-          "title": "Microchip AVR Instruction Set",
-          "url": "https://ww1.microchip.com/downloads/en/devicedoc/AVR-Instruction-Set-Manual-DS40002198A.pdf",
-          "used": "ترميز الجمع والعمليات على السجلات"
+          "used": "مثال مبسط للجلب والتنفيذ في مرحلتين وعلاقة السجل بوحدة الحساب"
         },
         {
           "title": "MIT • CMOS",
@@ -72,7 +64,7 @@
         }
       ],
       "timeline": false,
-      "strip": 1
+      "strip": 2
     },
     {
       "id": "intro",
