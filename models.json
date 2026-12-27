@@ -2,6 +2,79 @@
   "engine": 14,
   "models": [
     {
+      "id": "processor",
+      "title": "إزاي البروسيسور بيشتغل من جوّه؟",
+      "version": 1,
+      "category": "إلكترونيات",
+      "tags": [
+        "معالج",
+        "بروسيسور",
+        "معالجات",
+        "بروسسورز",
+        "كمبيوتر",
+        "CPU",
+        "processor",
+        "ALU",
+        "AVR",
+        "ترانزستور",
+        "كاش"
+      ],
+      "sources": [
+        {
+          "title": "ATmega328/P • Atmel 42735B",
+          "url": "https://docs.arduino.cc/resources/datasheets/Atmel-42735-8-bit-AVR-Microcontroller-ATmega328-328P_Datasheet.pdf",
+          "used": "شكل 32A ص ٤٣٦، النواة والتوقيت ص ٢٥ و٣١، الذاكرة والمقارنة والقفز"
+        },
+        {
+          "title": "Andrew Zonenberg • ATmega328P-AU",
+          "url": "https://happytrees.org/dieshots/Atmel_-_ATMEGA328P",
+          "used": "مقاس السيليكون وشكل الشريحة. رسم هندسي من غير استخدام الصورة"
+        },
+        {
+          "title": "Microchip AVR Instruction Set",
+          "url": "https://ww1.microchip.com/downloads/en/devicedoc/AVR-Instruction-Set-Manual-DS40002198A.pdf",
+          "used": "ترميز الجمع والعمليات على السجلات"
+        },
+        {
+          "title": "MIT • CMOS",
+          "url": "https://computationstructures.org/notes/cmos/notes.html",
+          "used": "الترانزستور ومسارات توصيل البوابات"
+        },
+        {
+          "title": "MIT • ALU",
+          "url": "https://computationstructures.org/exercises/alu/lab.html",
+          "used": "الحمل والجمع والطرح بالمتمم الثنائي"
+        },
+        {
+          "title": "MIT • Sequential Logic",
+          "url": "https://computationstructures.org/lectures/sequential/sequential.html",
+          "used": "الخلايا والتوقيت والسجلات"
+        },
+        {
+          "title": "MIT • Computation Structures",
+          "url": "https://computationstructures.org/lectures/lectures.pdf",
+          "used": "المنطق الرقمي والكاش وأثر تتابع المهام"
+        },
+        {
+          "title": "Intel • Core i7-5960X",
+          "url": "https://www.intel.com/content/www/us/en/products/sku/82930/intel-core-i75960x-processor-extreme-edition-20m-cache-up-to-3-50-ghz/specifications.html",
+          "used": "تمن أنوية وتردد أساسي ٣ جيجاهرتز وكاش مشترك ٢٠ ميجابايت"
+        },
+        {
+          "title": "Intel • LGA2011-v3",
+          "url": "https://www.intel.com/content/dam/www/public/us/en/documents/datasheets/core-i7-lga2011-3-datasheet-vol-1.pdf",
+          "used": "أبعاد الغلاف ومستويات الذاكرة والتحكم الحراري"
+        },
+        {
+          "title": "University of Texas • VLSI Design",
+          "url": "https://www.cerc.utexas.edu/~jaa/vlsi/lectures/18-2.pdf",
+          "used": "تأثير الجهد والتردد على قدرة التبديل"
+        }
+      ],
+      "timeline": false,
+      "strip": 1
+    },
+    {
       "id": "intro",
       "title": "حاجات عمرك ما شفتها",
       "version": 1,
