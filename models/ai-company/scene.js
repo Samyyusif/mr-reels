@@ -3,7 +3,8 @@
 // Lewis et al. 2005.11401 + Pinecone: استرجاع أقرب المقاطع. إسقاط تعليمي في ثلاثة أبعاد.
 // OpenAI function calling، Anthropic Building effective agents، AWS Step Functions وEventBridge، Azure API Management.
 // البيانات محلية للتوضيح، ولا يرسل المشهد أي طلب إلى أنظمة حقيقية.
-const title='إزاي نربط الذكاء الاصطناعي بالشركة؟';
+// ١٧ رقم توضيحي ثابت لطلب واحد. إعادة المحاولة في لقطة مستقلة، دون تكرار الكتابة.
+const title='الذكاء الاصطناعي ردّ… فين إيصال الطلب؟';
 const X=[-920,-460,0,460,920], names=['استقبال','بحث','مراجعة','قرار','تنفيذ'];
 const devices=['api','rag','link','tools','workflow','agent','bus','gateway'];
 const seats=[[-460,1000,10],[-865,1270,-200],[0,838,10],[510,810,85],[-220,267,145],[832,1245,-185],[-1170,650,-100],[0,1770,-290]];
@@ -12,26 +13,50 @@ const RED='#ff8175',MINT='#88ffe2',WHITE='#fff1d1';
 const actNames=['API','RAG','ربط البيانات','أدوات التنفيذ','تنسيق العملية','الوكيل','ناقل الأحداث','بوابة الشركة'];
 const E=x=>(x=Math.max(0,Math.min(1,x)),x*x*(3-2*x)), arab=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const L=(part,text,dy=0,color=WHITE,dx=0,size=.033)=>({part,text,at:[dx,dy,0],color,size});
-const top=(text,color=WHITE,dx=0)=>L(null,text,-.02,color,dx,.036);
+const top=(text,color=WHITE,dx=0,dy=-.02)=>L(null,text,dy,color,dx,.036);
 const N=(name,what,cause)=>({name,what,cause});
-const manual=N('العملية اليدوية','الطلب يمر بالاستقبال والبحث والمراجعة والقرار والتنفيذ. زوّد الضغط وتابع المكعبات الحمرا.','العداد يعرض زمن أول طلب في محاكاة تعليمية. نفس الدفعة بتتعاد عشان تقارن الخطوات.');
-const LINKS=[
- ['الربط','بننسخ كل رسالة يدوي. إزاي نسرّع التصنيف؟','وصلنا التطبيق بالنموذج، فالتصنيف بقى أسرع والبحث لسه يدوي.',
- 'استدعاء النموذج لتصنيف الطلب. السهم الأول يبعت النص والتاني يرجّع التصنيف.','النموذج هنا خارج حدود الشركة، ومعاه نص الرسالة بس. مفيش قراءة أو تعديل لسجلات الشركة.','التصنيف يدوي','التصنيف تلقائي','التصنيف رجع يدوي'],
- ['المعرفة','صنّفنا الطلب. مين هيفتح الدليل ويدوّر على البند؟','حوّلنا النصوص لمتجهات، وبعتنا أقرب المقاطع مع السؤال.',
- 'الفهرسة بتحوّل مقاطع الدليل لنقط. بنقارن نقطة السؤال بالنقط ونرجّع أقرب تلات مقاطع للنموذج.','القرب هنا بالمسافة في رسم مبسط. الاسترجاع بيساعد الموظف يراجع المصدر، ومش ضمان لصحة الرد.','البحث متراكم','استرجاع ٣ مقاطع','رجع البحث اليدوي'],
- ['البيانات','عرفنا السياسة. طب العميل طلب إيه والمخزون فيه كام؟','وصلنا الطلبات والعملاء والمخزون للقراءة حسب الصلاحيات.',
- 'ثلاثة مسارات تجمع سجل العميل من CRM والطلب من ERP والكمية من قاعدة المخزون.','التطبيق يراجع الهوية وملكية الطلب. اتجاه النبضات هنا قراءة فقط، لسه محدش عدّل السجلات.','مراجعة ٣ أنظمة','قراءة مباشرة','انقطعت البيانات الحية'],
- ['التنفيذ','عرفنا المطلوب، بس مين هيسجّله في النظام؟','الأداة تنفّذ بعد التحقق من الصلاحية، والسجل يظهر تحت.',
- 'ركّب أداة إنشاء الطلب وأداة تحديث السجل. النموذج يقترح الاستدعاء، والتطبيق يراجع الصلاحيات وينفّذ.','بدّل بين السماح والرفض. السجل بيتكتب في نظام الطلبات بعد الموافقة فقط.','إدخال يدوي','سجل جديد','رجع الإدخال اليدوي'],
- ['التنسيق','الأدوات جاهزة. مين هيبلّغ كل قسم إن دوره جه؟','مسار العمل بيربط الخطوات وبيوقف الاستثناء عند بوابة القرار.',
- 'ارفع لوحة التشغيل. هتلاقي مسار العادي وتفرع للمراجعة. المنسّق ينقل نتيجة كل خطوة للي بعدها.','الشروط الثابتة تعالج الطلب العادي. الطلب الأحمر محتاج قرار إضافي لما المسار المتوقع يفشل.','انتظار بين الأقسام','تسليم تلقائي','رجع انتظار التسليم'],
- ['الوكيل','المسار مقفول. نعمل إيه بالطلب اللي وقف؟','الوكيل راجع النتيجة واختار مسار تاني من المسموح.',
- 'الهدف والخطة والحالة والأدوات وملاحظة النتيجة ظاهرين حوالين وحدة الوكيل. اقفل الفرع أو ارجّع فتحه.','لو الفرع غير متاح، نعرض البديل. لو البديل مش مناسب، نحوّل لموظف. مفيش تغيير منتج من غير موافقة.','استثناء متوقف','اختيار مسار','الاستثناء معلّق'],
- ['الأحداث','المخزون قلّ، ليه مستنيين موظف يلاحظ؟','حدث نقص المخزون وصل للوكيل، فجهّز طلب شراء للمراجعة.',
- 'اسحب قطعة من المخزون. عند نزول الكمية لأقل من قطعتين، ناقل الأحداث يوجّه الإشارة للوكيل.','المحاكاة بتفتح مسوّدة واحدة لكل عبور للحد، من غير شراء فعلي أو تكرار كل ثانية.','لا يوجد تنبيه','تنبيه ثم مسوّدة','توقف التشغيل الاستباقي'],
- ['المؤسسة','كل قسم شغّال لوحده. مين بيراجع الصلاحيات والتكلفة؟','بوابة مشتركة بتراقب استهلاك الأقسام وتطبّق حدود كل قسم.',
- 'المبيعات والمخازن والمالية والموارد البشرية بيستخدموا نفس البوابة. افتح القياسات وجرّب طلب غير مصرح.','صلاحيات البيانات والأدوات موجودة من البداية. البوابة بتوحّد المراقبة والتدقيق وحدود الاستهلاك. الأرقام افتراضية.','متابعة متفرقة','رقابة موحّدة','متابعة منفصلة']
+const manual=N('العملية اليدوية','الطلب يمر بالاستقبال والبحث والمراجعة والقرار والتنفيذ. زوّد الضغط وتابع المكعبات الحمرا.','في كل تجربة بنكرر نفس الطلب. المكعبات الصغيرة بتبيّن أثر زيادة الحمل.');
+const notes=[
+ {
+  "detail": "استدعاء النموذج لتصنيف الطلب. السهم الأول يبعت النص والتاني يرجّع التصنيف.",
+  "reason": "النموذج هنا خارج حدود الشركة، ومعاه نص الرسالة بس. مفيش قراءة أو تعديل لسجلات الشركة.",
+  "lost": "التصنيف رجع يدوي"
+ },
+ {
+  "detail": "الفهرسة بتحوّل مقاطع الدليل لنقط. بنقارن نقطة السؤال بالنقط ونرجّع أقرب تلات مقاطع للنموذج.",
+  "reason": "القرب هنا بالمسافة في رسم مبسط. الاسترجاع بيساعد الموظف يراجع المصدر، ومش ضمان لصحة الرد.",
+  "lost": "رجع البحث اليدوي"
+ },
+ {
+  "detail": "ثلاثة مسارات تجمع سجل العميل من CRM والطلب من ERP والكمية من قاعدة المخزون.",
+  "reason": "التطبيق يراجع الهوية وملكية الطلب. اتجاه النبضات هنا قراءة فقط، لسه محدش عدّل السجلات.",
+  "lost": "انقطعت البيانات الحية"
+ },
+ {
+  "detail": "ركّب أداة إنشاء الطلب وأداة تحديث السجل. النموذج يقترح الاستدعاء، والتطبيق يراجع الصلاحيات وينفّذ.",
+  "reason": "بدّل بين السماح والرفض. السجل بيتكتب في نظام الطلبات بعد الموافقة فقط.",
+  "lost": "رجع الإدخال اليدوي"
+ },
+ {
+  "detail": "ارفع لوحة التشغيل. هتلاقي مسار العادي وتفرع للمراجعة. المنسّق ينقل نتيجة كل خطوة للي بعدها.",
+  "reason": "الشروط الثابتة تعالج الطلب العادي. الطلب الأحمر محتاج قرار إضافي لما المسار المتوقع يفشل.",
+  "lost": "رجع انتظار التسليم"
+ },
+ {
+  "detail": "الهدف والخطة والحالة والأدوات وملاحظة النتيجة ظاهرين حوالين وحدة الوكيل. اقفل الفرع أو ارجّع فتحه.",
+  "reason": "لو الفرع غير متاح، نعرض البديل. لو البديل مش مناسب، نحوّل لموظف. مفيش تغيير منتج من غير موافقة.",
+  "lost": "الاستثناء معلّق"
+ },
+ {
+  "detail": "اسحب قطعة من المخزون. عند نزول الكمية لأقل من قطعتين، ناقل الأحداث يوجّه الإشارة للوكيل.",
+  "reason": "المحاكاة بتفتح مسوّدة واحدة لكل عبور للحد، من غير شراء فعلي أو تكرار كل ثانية.",
+  "lost": "توقف التشغيل الاستباقي"
+ },
+ {
+  "detail": "المبيعات والمخازن والمالية والموارد البشرية بيستخدموا نفس البوابة. افتح القياسات وجرّب طلب غير مصرح.",
+  "reason": "صلاحيات البيانات والأدوات موجودة من البداية. البوابة بتوحّد المراقبة والتدقيق وحدود الاستهلاك. الأرقام افتراضية.",
+  "lost": "متابعة منفصلة"
+ }
 ];
 const info={core:N('النموذج','بيصنّف الرسالة ويقترح إجراء حسب المعلومات المتاحة.','نفس النموذج في كل المراحل. شوف إيه اللي بيتغيّر لما تفصل الوصلات.'),floor:manual,stockItem:N('المخزون','اسحب الصندوق أو اضغط اسحب قطعة.','وصول الكمية لقطعة واحدة بيطلق حدث في وجود الناقل.')};
 Object.assign(info,{
@@ -41,7 +66,7 @@ Object.assign(info,{
  erp:N('ERP','هنا بيتسجّل الطلب بعد الموافقة.','النموذج يقترح، ونظام الشركة يتحقق وينفّذ.'),
  db:N('المخزون','قراءة الكمية المتاحة.','قراءة العدد مش حجز فعلي.')
 });
-const base=['worker1','worker2','worker3','worker4','floor','requests','workers','signals','queue','badges'];
+const base=['ticket','tray','receipt','stopLamp','arm','manualBook','leaf','loose','worker1','worker2','worker3','worker4','floor','requests','workers','signals','queue','badges'];
 const layer=[
  ['core','api','apiWire','inbound','outbound'],
  ['rag','vectors','query','near','docs','snippet','encoder','indexing'],
@@ -61,28 +86,54 @@ function step(n,fx,say,about,opts={}){
  if(opts.part&&fx==='fit'){keep.add(opts.part);keep.add('dock');if(n===0)keep.add('core')}
  steps.push({n,fx,say,about,view:n>=7?WIDE:DETAIL,labels:[],focus:[],explode:{},hide:all.filter(k=>!keep.has(k)),...opts});
 }
-const metrics=()=>[top(c=>'أول طلب '+arab(c.total.toFixed(1))+' ث',WHITE,-.108),top(c=>'تم '+arab(c.done)+' من '+arab(c.qty),MINT,.105)];
-const stLabels=()=>names.map((x,i)=>L('floor',x,-.099,WHITE,(i-2)*.093,.027));
-const brief=N('تجربة التكامل','فوق النموذج وأدواته، في النص أنظمة الشركة، وتحت مسار الطلب.','تابع نفس الطلب خلال ٩ مراحل. في النهاية افصل كل قطعة وشوف أثرها.');
-step(8,'intro','إيه اللي بيتغيّر في الشغل لما نوصّل النموذج بالشركة؟',brief,{tag:'البداية',focus:['core'],labels:[top('٣ طبقات'),L('rag','الذكاء',.003),L('crm','الأنظمة',.002),L('floor','العملية',-.102)]});
-step(0,'manual','زوّد الطلبات. شايف الطابور الأحمر قدام الموظف؟',manual,{tag:'يدوي',view:{at:[0,35,365],zoom:1.07,pitch:-.02},labels:[...metrics(),...stLabels()]});
-for(let i=0;i<LINKS.length;i++){
- const [tag,p,f,w,b,missing,solved]=LINKS[i], part=devices[i],about=N(actNames[i],w,b);
- for(const name of layer[i])if(!info[name])info[name]=about;
- const lab=i===0?[L('core','AI'),L('api','API',-.074)]:i===1?[L('rag',c=>c.searchStatus),L('docs','مستندات',-.07,WHITE,-.008,.027)]:i===2?[L('crm','CRM'),L('erp','ERP'),L('db','DB')]:i===3?[L('tools','إنشاء وتحديث',.002)]:i===4?[L('approval','قرار',.034)]:i===5?[L('agent',c=>c.expanded?'':routes[c.route],.006),...['goal','plan','state','kit','observe'].map((n,j)=>L(n,c=>c.expanded?['هدف','خطة','حالة','أدوات','نتيجة'][j]:'',[-.003,-.02,-.06,-.08,-.02][j],WHITE,[0,.032,.023,-.032,-.033][j],.027))]:i===6?[L('db',c=>'رصيد '+arab(c.stock)),L('draft',c=>c.purchase?'طلب شراء':'',.003,MINT)]:['sales','warehouse','finance','hr'].map((n,k)=>L(n,['مبيعات','مخازن','مالية','موارد بشرية'][k],.002,WHITE,0,.029));
- const focus=part;
- step(i,'fit',p,about,{tag,part,index:i,focus:[focus],select:part,view:i>5?WIDE:DETAIL,labels:[top(c=>c.connected?'تم التركيب':missing,WHITE,-.101),top(c=>c.connected?solved:actNames[i],MINT,.101)]});
- step(i+1,'live',f,about,{part,index:i,focus:[focus],labels:[...(i===7?[]:metrics()),...lab,L('floor',c=>c.status,-.119,MINT,0,.031)]});
+
+
+// Follow the same envelope. A test, one modification and a matched retry.
+const trial=[
+ ['الطابور','رسالة ورا التانية. لسه بنفرز الأولى والباقي مستني.','خلّي الرسالة تروح للموديل، ويرجعلنا نوع الطلب.','اتفرزت. سبقت الموظف اللي بيدوّر على شروط الطلب.','طابور الفرز','إعادة طلب','الرسالة لسه في الاستقبال، ولسه فيه رسايل بتوصل.','فرز الرسائل بياخد وقت أطول من الفترة بين وصولها.'],
+ ['الدليل','فتحنا الدليل. الطلب واقف لحد ما نلاقي بند الفروع.','نقسّم الدليل ونقرّب للطلب المقاطع اللي شبهه.','لقينا البند. ينفع نجيب الصنف من فرع تاني.','تقليب يدوي','التحويل متاح','موظف البحث بيقلّب الصفحات.','التصنيف وصل من غير نص سياسة الفروع.'],
+ ['الرصيد','البند بيقول ينفع. طب نجيب إيه، ومنين؟','نقرأ آخر طلب للعميل ونطابق الصنف مع رصيد الفرع.','نفس الصنف موجود. عندنا قطعتين في الفرع ده.','كمية مجهولة','المتاح ٢','الدليل شرح القاعدة، وخانة الرصيد فاضية.','الكمية بتتغيّر مع كل عملية، فلازم نقرأها من مصدرها.'],
+ ['الإيصال','قلنا للعميل الصنف موجود. بصّوا، درج الإيصالات فاضي.','ندي التطبيق أداة تسجّل الطلب بعد ما تراجع الصلاحية.','أهو الإيصال طلع. شيل الإذن وجرّب تاني.','بدون إيصال','اتسجّل ١٧','وصل الرد لكن درج الإيصالات لسه فاضي.','قراءة البيانات ما بتغيّرش سجل الطلبات. جرّب توصيل أداة الإنشاء.'],
+ ['التسليم','شغّلنا الأداة بإيدنا. سيب الطلب ينتقل لوحده بين القسمين.','نخلّي نتيجة كل خطوة تبدأ اللي بعدها.','عدّى لوحده. دلوقتي خلّي الفرع يعتذر عن التوريد.','مستني تسليم','وصل تلقائي','كل أداة بتعمل شغلتها لما موظف يشغّلها.','مفيش حاجة بتبدأ الخطوة اللي بعدها لما المراجعة تخلص.'],
+ ['الفرع','الفرع اعتذر وقت الحجز. الطلب وقف تاني.','نجرب فرع تاني ونبني القرار على ردّه.','الفرع التاني وافق. نفس الصنف والطلب كمّل.','الفرع اعتذر','الفرع التاني متاح','المسار العادي وقف لما الحجز اترفض.','تقدر تحل الاستثناء يدوي. هنا هنجرب اختيار طريق تاني من المسموح.'],
+ ['آخر قطعة','سحبنا قطعة. فاضل واحدة ومحدش بلّغ المشتريات.','أول ما نعدّي الحد، نبعت إشارة للمشتريات.','سحبت نفس القطعة. ظهرت مسوّدة، مستنية موافقة.','بدون تنبيه','مسوّدة جاهزة','المخزون نزل من قطعتين لواحدة، والمشتريات مستنية.','قراءة الرصيد وقت الطلب مش كفاية لبدء شغل جديد عند تغيّره.'],
+ ['الأقسام','كل قسم فتح طريق لنفسه. نجمع استهلاكهم إزاي؟','نعدّي طلبات الأقسام من مدخل واحد يراجع كل طلب.','اتجمّع الحساب. جرّب طلب برّه صلاحيات القسم.','٤ مسارات منفصلة','بوابة مشتركة','كل قسم بيستخدم النموذج من مدخل مختلف.','التصاريح موجودة، لكن مفيش سجل موحّد للمتابعة.']
+];
+const views=[
+ {at:[0,626,130],zoom:1.04,pitch:-.12,yaw:-.07},
+ {at:[-35,630,120],zoom:1.04,pitch:-.12,yaw:-.04},
+ DETAIL,DETAIL,DETAIL,DETAIL,WIDE,WIDE
+];
+const brief=N('طلب ١٧','العميل عايز نفس الصنف اللي طلبه قبل كده. تابع الظرف لحد ما يطلع إيصال.','كل تجربة بتعيد نفس الطلب في محاكاة منفصلة. اللون الأحمر بيحدد مكان التعطيل.');
+const front=(fn,col=WHITE)=>L('floor',fn,-.122,col,0,.035);
+const opener={at:[0,80,360],zoom:1.12,pitch:-.18,yaw:-.04};
+const trayLabel=L('tray',c=>c.receipt?'إيصال ١٧':'درج فاضي',.032,WHITE);
+step(0,'intro','العميل عايز نفس طلبه القديم. إزاي نطلّع له إيصال؟',brief,{tag:'طلب ١٧',view:opener,focus:['ticket'],labels:[L('workers','نفس الصنف',.018),trayLabel,front('طلب ١٧')]});
+for(let i=0;i<8;i++){
+ const [tag,fail,attach,replay,bad,good,why,cause]=trial[i], part=devices[i],view=views[i];
+ const about=N(actNames[i],notes[i].detail,notes[i].reason);
+ for(const n of layer[i])if(!info[n])info[n]=about;
+ const lab=i===0?[L('api','API',-.074)]:i===1?[L('rag',c=>c.searchStatus),L('docs','دليل الفروع',-.07,WHITE,-.008,.027)]:i===2?[L('crm','العميل'),L('erp','آخر طلب'),L('db',c=>'متاح '+arab(c.stock))]:i===3?[L('tools','إنشاء وتحديث',.002),trayLabel]:i===4?[L('approval','قرار',.034)]:i===5?[L('agent',c=>c.expanded?'':routes[c.route],.006),...['goal','plan','state','kit','observe'].map((n,j)=>L(n,c=>c.expanded?['هدف','خطة','حالة','أدوات','نتيجة'][j]:'',[-.003,-.02,-.06,-.08,-.02][j],WHITE,[0,.032,.023,-.032,-.033][j],.027))]:i===6?[L('db',c=>'رصيد '+arab(c.stock)),L('draft',c=>c.purchase?'طلب شراء':'',.003,MINT)]:['sales','warehouse','finance','hr'].map((n,k)=>L(n,['مبيعات','مخازن','مالية','موارد بشرية'][k],.002,WHITE,0,.029));
+ const clue=[
+ [front('وصول أسرع من الفرز',RED)], [L('manualBook','دليل الفروع',0),front('مين يراجع البند؟')],
+ [L('rag','التحويل متاح'),front('الصنف ؟   الرصيد ؟',RED)], [L('db','متاح ٢'),trayLabel,front('وصل الرد بس',RED)],
+ [L('tools','الأداة جاهزة'),front('بين قسمين',RED)], [L('approval','الحجز اترفض',.025,RED),front(c=>c.review?'اعتمد الموظف':'مستني قرار')],
+ [L('db',c=>'رصيد '+arab(c.stock)),front('المشتريات مستنية',RED)], [...(i===7?lab:[]),front('فين إجمالي التكلفة؟')]
+ ][i];
+ step(i,'fail',fail,N(tag,why,cause),{test:i,view,tag,labels:[top(c=>i===6&&c.stock===2?'قبل السحب':i===5&&c.review?'تدخل يدوي':bad,RED,0,i===7?.055:-.02),...clue]});
+ step(i,'fit',attach,about,{view,index:i,part,focus:[part],select:part,labels:[top(actNames[i],WHITE),front(c=>c.connected?'تم التركيب':'اسحب للدائرة',MINT)]});
+ step(i+1,'live',replay,about,{view,index:i,part,focus:[part],labels:[top(actNames[i],WHITE,0,i===7?.055:-.02),...lab,front(c=>c.outcome,MINT)]});
+ if(i===5)step(6,'fork','الفرع التاني قفل. اقفل البديل كمان وشوف الطلب هيروح فين.',about,{view,index:5,part,focus:['agent'],labels:[top('اختبر البدائل'),...lab,front(c=>c.outcome)]});
 }
 const inspect=N('سجل محاكاة البوابة','الأعمدة بتعرض الاستدعاءات والطلبات المرفوضة وتكلفة افتراضية بنقط.','كل طلب مسموح هنا بيكلف نقطتين افتراضيتين. الطلب المرفوض بيتسجّل من غير استدعاء النموذج.');
-step(8,'inspect','كبّر البوابة. هنا بنشوف الاستهلاك والرفض والتكلفة.',inspect,{tag:'القياسات',focus:['gateway'],view:{at:[0,1040,-130],zoom:1.04,pitch:-.13},labels:[top(c=>'مسموح '+arab(c.allowed),MINT,-.164),top(c=>'مرفوض '+arab(c.errors),RED),top(c=>'تكلفة '+arab(c.allowed*2),WHITE,.164)]});
+step(8,'inspect','الرفض زاد واحد. بصّ على التكلفة، فضلت زي ما هي.',inspect,{tag:'القياسات',focus:['gateway'],view:{at:[0,1040,-130],zoom:1.04,pitch:-.13},labels:[top(c=>'مسموح '+arab(c.allowed),MINT,-.164),top(c=>'مرفوض '+arab(c.errors),RED),top(c=>'تكلفة '+arab(c.allowed*2),WHITE,.164)]});
 for(let i=6;i>=1;i--){
- const part=devices[i], effect=LINKS[i][7];
- step(i+1,'remove',['','شيل المعرفة، ورجّع الموظف يدوّر في الدليل.','افصل الأنظمة، وبيانات الطلب مش هتوصل.','شيل الأدوات، والتنفيذ هيرجع للموظف.','شيل المنسّق، والأقسام هتستنى بعض تاني.','شيل الوكيل، والاستثناء هيفضل واقف.','افصل ناقل الأحداث، وراقب المخزون وهو بينقص.'][i],N('فك '+actNames[i],'المكوّن البرتقالي متحدد. اسحبه بعيد عن مكانه أو اضغط افصل.','النتيجة المتوقعة عند الفصل هنا «'+effect+'». الخطوة الجاية بتحتفظ بالتغيير.'),{index:i,part,focus:[part],select:part,tag:'فك '+LINKS[i][0],labels:[top(c=>c.connected?'اسحب '+actNames[i]:effect,RED),L('floor',c=>c.status,-.103,MINT)]});
+ const part=devices[i], effect=notes[i].lost;
+ step(i+1,'remove',['','شيل المعرفة، ورجّع الموظف يدوّر في الدليل.','افصل الأنظمة، وبيانات الطلب مش هتوصل.','شيل الأدوات، والتنفيذ هيرجع للموظف.','شيل المنسّق، والأقسام هتستنى بعض تاني.','شيل الوكيل، والاستثناء هيفضل واقف.','افصل ناقل الأحداث، وراقب المخزون وهو بينقص.'][i],N('فك '+actNames[i],'المكوّن البرتقالي متحدد. اسحبه بعيد عن مكانه أو اضغط افصل.','النتيجة المتوقعة عند الفصل هنا «'+effect+'». الخطوة الجاية بتحتفظ بالتغيير.'),{index:i,part,focus:[part],select:part,tag:'فك '+actNames[i],labels:[top(c=>c.connected?'اسحب '+actNames[i]:effect,RED),L('floor',c=>c.status,-.103,MINT)]});
 }
-step(1,'alone','المكعب لسه موجود. باقي الشغل رجع للموظفين.',info.core,{tag:'الاتصال فقط',focus:['core'],labels:[...metrics(),L('api','API'),...stLabels()]});
-step(8,'rebuild','رجّع الوصلات، وراقب كل محطة وهي بتتغيّر.',brief,{tag:'التركيب',labels:[top(c=>c.level===8?'اكتمل التكامل':actNames[Math.max(0,c.level-1)])]});
-step(8,'end','الموديل هو هو. اللي اتغيّر قدرته يشارك في الشغل.',brief,{tag:'النهاية',view:WIDE,labels:[...metrics(),L('floor','مسار الطلب',-.103)]});
+step(1,'alone','رجعنا لنفس الرسالة. اتصنّفت، ودرج الإيصالات لسه فاضي.',info.core,{tag:'الاتصال فقط',focus:['core'],labels:[L('api','API'),trayLabel,front('البحث يدوي',RED)]});
+step(8,'rebuild','رجّع الوصلات. هنبعت نفس الرسالة للمرة الأخيرة.',brief,{tag:'التركيب',labels:[top(c=>c.level===8?'اكتمل التكامل':actNames[Math.max(0,c.level-1)])]});
+step(8,'end','نفس الرسالة ونفس الموديل. المرة دي استلمنا إيصال رقم سبعتاشر.',brief,{tag:'النهاية',view:WIDE,labels:[top(c=>c.receipt?'اتسجّل الطلب':'نفس الرسالة',MINT),trayLabel,front(c=>c.receipt?'تم التنفيذ':'طلب ١٧')]});
 function build(c){
  const T=c.THREE, vec=a=>new T.Vector3(...a), pi=Math.PI;
  // Batch the static solids of each movable object into one geometry for the headset.
@@ -136,6 +187,38 @@ function build(c){
  pixels('signals',new T.BoxGeometry(243,14,19),5);
  pixels('queue',new T.BoxGeometry(50,46,49),20);
  pixels('badges',new T.BoxGeometry(20,20,13),5);
+ // Model the envelope, destination tray and embossed serial as physical props.
+ function serial(z,x=0){
+  rod([x-48,18,z],[x-33,32,z],6);box(x-33,0,z,12,71,9);box(x-33,-34,z,35,9,9);
+  box(x+24,31,z,55,11,9);rod([x+48,30,z],[x+12,-35,z],6);
+ }
+ box(0,0,0,222,146,22);for(const k of [-1,1]){
+  rod([k*107,68,14],[0,-11,14],6);rod([k*107,-68,14],[k*42,-2,14],4);
+ }
+ box(70,-33,23,90,71,8);box(55,-33,30,8,45,7);box(82,-13,30,29,7,7);rod([94,-12,30],[75,-54,30],4);
+ add('ticket',-920,139,479,true);
+ box(0,0,0,313,18,230);box(0,68,-112,314,138,14);
+ for(const k of [-1,1])box(k*147,51,0,18,102,218);
+ box(0,22,104,302,40,17);box(0,46,-8,156,62,47);add('tray',920,32,465,true);
+ box(0,0,0,161,193,12);serial(11);box(0,-66,11,121,8,8);box(0,65,11,98,8,8);
+ for(let i=-3;i<=3;i++)box(i*22,97,0,13,13,12);
+ add('receipt',920,195,495,true);
+ pixels('stopLamp',new T.BoxGeometry(1,1,1),12);
+ for(const k of [-1,1]){box(k*146,0,0,16,165,15);box(k*146,-83,0,50,10,66)}
+ box(0,66,0,305,16,15);add('arm',0,0,0,true);
+ // A page rotating around the spine during a manual lookup.
+ for(const k of [-1,1]){
+  box(k*100,0,0,194,252,27);box(k*104,-1,-20,215,276,14);
+  for(let j=-2;j<=2;j++)box(k*104,42*j,18,132,9,8)
+ }
+ cyl(0,0,0,13,277);add('manualBook',-688,555,143,true);
+ paper(95,0,0,176);add('leaf',-688,555,181,true);
+ for(const x of [-994,-518,518,994]){
+  track([[x,1685,-287],[x,1576,-236],[x*.5,1513,-222]],7);
+  box(x*.5,1513,-222,58,53,74);
+ }
+ add('loose',0,0,0,true);
+
  // AI, API plug and two separate signal paths.
  box(0,0,0,354,354,354);box(0,0,184,284,284,14);
  for(const side of [-1,1])for(let j=-2;j<=2;j++){box(192*side,j*55,0,30,18,196);box(j*55,192*side,0,18,30,196)}
@@ -249,7 +332,7 @@ function schedule(c){
   const stages=[];let at=j*.62;
   for(let i=0;i<5;i++){
    let start=Math.max(at,free[i]),dt=c.auto[i]?fast[i]:hand[i];
-   const exception=i===3&&j===1&&l>=5, hold=exception&&(l<6||c.route===2)&&!c.review;
+   const exception=i===3&&j===1&&l>=5&&(l>5||c.showException||steps[c.step].fx!=='live'), hold=exception&&(l<6||c.route>=1)&&!c.review;
    if(exception&&!hold)dt+=c.route===2?.98:.46;
    const stop=start+dt;
    stages.push({at,start,stop,held:hold});free[i]=stop;
@@ -329,13 +412,18 @@ function apply(c,on,instant=false){
 function onStep(c,i){
  if(i<0)return;
  const s=steps[i];
- c.qty=8;c.closed=0;c.review=false;c.auth=true;c.createOn=true;c.editOn=true;c.expanded=false;
+ c.qty=8;c.showException=false;c.batch=false;c.receipt=false;c.outcome='';c.closed=0;c.review=false;c.auth=true;c.createOn=true;c.editOn=true;c.expanded=false;
  c.allowed=3;c.errors=1;c.wrong=false;c.lifted=false;c.stripTime=0;c.denyTime=-1;c.epoch=c.stepT;
  c.recTime=0;c.trigger=-1;c.branchAt=0;c.manualStock=false;c.pullTime=0;
  for(const n of ['stockItem','create','edit','floor']){const p=c.parts[n];p.moved=false}
  for(const n of c.agentKeys)c.comp[n].position.set(0,0,0);
  apply(c,s.fx!=='fit',s.fx==='fit');
- if(s.fx==='manual')c.lead=2.1;
+ if(s.fx==='fail'||s.fx==='live'||s.fx==='fit'){
+  if((s.test??s.index)===0)c.lead=2.1;
+ }
+ if(s.fx==='fork'){c.closed=1;schedule(c)}
+ 
+ if(s.fx==='inspect'){c.allowed=2;c.errors=0}
  if(s.fx==='alone')c.lead=3;
  if(s.fx==='fit'&&s.index===6){c.stock=1;c.pulled=true}
  if(s.fx==='rebuild'){c.level=1;schedule(c)}
@@ -355,20 +443,28 @@ function change(c){
 function actions(c){
  const s=steps[c.step];if(!s)return [];
  const btn=(text,act)=>({text,act}), toggle=btn('فك / ركّب',()=>apply(c,!c.connected));
- const surge=btn('زوّد الضغط',()=>{c.qty=c.qty===8?14:8;change(c);c.lead=c.qty>8?5.2:1.7});
+ const surge=btn('زوّد الضغط',()=>{c.batch=!c.batch;c.qty=c.qty===8?14:8;change(c);c.lead=c.qty>8?5.2:1.7});
  const get=btn('اسحب قطعة',()=>pull(c)),put=btn('رجّع القطعة',()=>{c.manualStock=true;refill(c)});
- if(s.fx==='fit')return [btn('ركّب',()=>apply(c,true)),btn('افصل',()=>apply(c,false)),surge];
+ const retry=btn('جرّب تاني',()=>onStep(c,c.step));
+ if(s.fx==='intro')return [retry];
+ if(s.fx==='fail'){
+  if(s.test===6)return [get,put,retry];
+  if(s.test===5)return [btn('اعتمد يدوي',()=>{c.review=true;change(c)}),retry];
+  return s.test<3?[surge,retry]:[retry];
+ }
+ if(s.fx==='fit')return [btn('ركّب',()=>apply(c,true)),btn('افصل',()=>apply(c,false)),retry];
  if(s.fx==='remove')return [btn('افصل',()=>apply(c,false)),btn('رجّع',()=>apply(c,true)),s.index===6?get:surge];
- if(s.fx==='manual'||s.fx==='alone')return [surge,btn('ابدأ من صفر',()=>{c.start=c.stepT;c.lead=0})];
+ if(s.fx==='alone')return [surge,btn('ابدأ من صفر',()=>{c.start=c.stepT;c.lead=0})];
  if(s.fx==='rebuild')return [btn('أعد التركيب',()=>onStep(c,c.step))];
- if(s.fx==='inspect'||s.fx==='end'||s.index===7)return [
+ if(s.fx==='end')return [btn('ابعت تاني',()=>onStep(c,c.step))];
+ if(s.fx==='inspect'||s.index===7)return [
   btn('طلب مسموح',()=>{c.allowed++;c.wrong=false}),
   btn('طلب مرفوض',()=>{c.errors++;c.wrong=true;c.denyTime=c.stepT}),
   btn('تصفير',()=>{c.allowed=c.errors=0;c.wrong=false})];
  if(s.index===6)return [get,put,toggle];
  if(s.index===5)return [btn('اقفل مسار',()=>{c.closed=(c.closed+1)%3;c.review=false;c.branchAt=c.stepT;change(c)}),
  btn('فك الوكيل',()=>{c.expanded=!c.expanded}),btn('مراجعة',()=>{c.review=true;change(c)})];
- if(s.index===4)return [btn('ارفع العملية',()=>{c.lifted=!c.lifted}),btn('اعتمد الاستثناء',()=>{c.review=true;change(c)}),toggle];
+ if(s.index===4)return [btn('ارفع العملية',()=>{c.lifted=!c.lifted}),btn('اعتمد الاستثناء',()=>{c.review=true;change(c)}),btn('اعتذار الفرع',()=>{c.showException=true;c.review=false;change(c)})];
  if(s.index===3)return [btn('أداة الإنشاء',()=>{c.createOn=!c.createOn;change(c)}),btn('سماح / رفض',()=>{c.auth=!c.auth;change(c)}),btn('أداة التحديث',()=>{c.editOn=!c.editOn;change(c)})];
  if(s.index!==undefined)return [toggle,surge,btn('أعد الحركة',()=>onStep(c,c.step))];
  return [btn('اسحب قطعة',()=>pull(c)),surge]
@@ -390,12 +486,97 @@ function gestures(c,s){
  for(const n of ['create','edit']){const p=c.parts[n];if(c.level>=4&&p.moved&&!p.held){
   const k=n+'On';c[k]=p.pivot.position.distanceTo(p.home)<122;p.moved=false;change(c);
  }}
- if(s.index===5&&s.fx==='live'){
+ if(s.index===5&&['live','fork'].includes(s.fx)){
   const p=c.parts.approval;
   if(p.moved&&!p.held){if(p.pivot.position.distanceTo(p.home)>110){c.closed=(c.closed+1)%3;c.review=false;c.branchAt=c.stepT;change(c)}p.moved=false}
  }
  const floor=c.parts.floor;if(floor.moved&&!floor.held){c.lifted=floor.pivot.position.y>85;floor.moved=false}
 }
+// Scripted close-ups isolate one boundary. Never count the rehearsal as an extra transaction.
+function stageTest(c,s,t,liftY){
+ const o=c.comp,l=c.level,fail=s.fx==='fail',fit=s.fx==='fit',gone=s.fx==='remove'&&!c.connected;
+ const i=fail?s.test:s.index,opening=s.fx==='intro',alone=s.fx==='alone',end=s.fx==='end',building=s.fx==='rebuild';
+ const pre=fail||fit&&!c.connected||gone;
+ const scene=alone?1:i, jam=pre||alone;
+ const batch=(scene===0&&!opening)||c.batch||alone||building;
+ const start=[-1110,-920,-460,460,0,0,0,0],dest=[-460,0,460,920,920,920,920,920];
+ const stop=[-920,-460,0,682,230,460,920,920];
+ const k=scene??0;
+ const authed=c.auth&&c.createOn;
+ const denied=l>=4&&!authed;
+ const held=(scene===5&&jam||l>=6&&c.route>=1)&&!c.review;
+ const delayed=scene===4&&!jam&&c.blocked&&!c.review&&c.showException;
+ const blocked=jam&&k<5||held||denied;
+ const age=fail&&k===6?t:Math.max(0,t-.16);
+ const cycle=E(age/(end?3.9:scene===1&&!jam?3.5:1.55));
+ let from=opening?-1100:end||building?-920:start[k],to=opening?-920:end?920:building?[0,-460,0,460,682,920,920,920,920][l]:blocked?denied?682:stop[k]:dest[k];
+
+ if(held)to=460;
+ let x=from+(to-from)*cycle;
+
+ if(k>=6&&scene!==undefined)x=920;
+ if(building)x=to;
+ o.ticket.position.set(x+920,Math.sin(cycle*Math.PI)*75+liftY+(opening?68:0),opening?0:78);
+ o.ticket.scale.setScalar(opening?1.52:.96);
+ o.ticket.rotation.z=opening?Math.sin(t*2)*.045:Math.sin(cycle*Math.PI)*-.09;
+ const done=(!building&&x>903||building&&l>=5)&&authed&&!held&&l>=4;
+ 
+ const emerge=done?E((age-(end?3.55:scene===1?3:k>=6||building?0:1.3))/.47):0;
+ c.receipt=done&&emerge>.01;o.receipt.visible=c.receipt;o.receipt.scale.y=.02+emerge*.98;
+ o.receipt.scale.x=end?1.42:1.13;o.receipt.scale.y*=end?1.42:1.13;
+ o.receipt.position.set(0,-93*(1-emerge)+liftY,0);
+ o.tray.position.y=liftY;
+ o.ticket.visible=emerge<.55&&s.fx!=='inspect';
+ o.ticket.scale.multiplyScalar(1-emerge*.97);
+ o.manualBook.visible=o.leaf.visible=jam&&scene===1;
+ o.leaf.rotation.y=-Math.PI*E((t%1.5)/1.27);
+ o.loose.visible=jam&&scene===7;
+ if(o.loose.visible&&s.hide.includes('sales'))s.hide=s.hide.filter(v=>!['sales','warehouse','finance','hr'].includes(v));
+ o.arm.visible=blocked&&k<6;
+ o.arm.position.set(to,142+liftY,601);
+ const light=(x,y,z,w,h,d,color=R)=>pix(c,'stopLamp',x,y,z,color,w,h,d);
+ if(o.arm.visible){
+  light(to,211+liftY,616,304,23,16);
+  for(const side of [-1,1])light(to+side*145,143+liftY,610,19,150,18);
+ }
+ if(jam&&k===6&&c.stock===1)light(805,392,63,303,22,16);
+ if(jam&&k===7)for(const a of [-994,-518,518,994])light(a*.5,1509,-175,63,31,25);
+ if(done)light(920,64+liftY,588,221,19,14,G);
+ if(!opening&&scene===0&&jam){
+  c.ink.queue.count=0;
+  for(let n=0;n<Math.min(c.qty-1,Math.floor(t*3));n++)pix(c,'queue',-1157+(n%3)*51,74+Math.floor(n/3)*52,639,R,.88);
+ }
+ if(!batch){
+  for(const n of ['requests','queue','badges'])c.ink[n].count=0;
+  if(!delayed){
+   c.ink.signals.count=0;
+   for(const a of X)pix(c,'signals',a,-18,510,x>=a?G:B);
+  }else pix(c,'requests',460,186+liftY,425,R,1.3);
+ }
+ if(s.fx==='live'||s.fx==='fork'){
+  c.outcome=!c.connected?'مفصول':i===6?c.status:i===5?c.review?'اعتمد الموظف':c.route===2?'منتظر موظف':c.route===1?'اقتراح فقط':c.receipt?trial[i][5]:'بنجرّب فرع تاني':i===4&&delayed?'الاستثناء مستني':i===3&&authed&&!c.receipt?'جاري التسجيل':i===3&&(denied||!c.editOn)?c.status:i===1&&t<2.2?'بند الفروع':trial[i][5];
+ }
+ if(l===5&&!delayed&&scene===4&&!jam)c.ink.pathsLit.count=Math.min(7,c.ink.pathsLit.count);
+ if(scene===6&&c.stock===1&&jam)light(1096,884,99,168,16,21);
+ if(l>=4){
+  const show=done&&o.receipt.visible;
+  o.record.visible=show;o.updated.visible=show&&c.editOn&&t>1.71;
+  if(held||jam&&scene===4)c.ink.writes.count=0;
+ }
+ // Foreground only the mechanism presently under test.
+ if(l>1&&scene!==1){
+  c.ink.near.count=c.ink.indexing.count=c.ink.query.count=0;o.snippet.visible=false;o.docs.position.x=0;
+ }
+ if((end||opening)&&!building){
+  s.focus=c.receipt?['receipt']:['ticket'];
+ }
+ if((s.fx==='live'&&i===3||s.fx==='end')&&c.receipt)s.focus=['receipt'];
+ else if(s.fx==='live'&&i===3)s.focus=c.connected?['tools']:[];
+ if(l>=8&&c.wrong&&c.stepT-c.denyTime<1){
+  c.ink.audit.count=0;pipe(c,'audit',[[994,1697,-264],[515,1664,-250],[184,1664,-244]],t*.46,6,R);
+ }
+}
+
 function tick(c){
  const s=steps[c.step];if(!s)return;
  for(const o of Object.values(c.ink))o.count=0;
@@ -437,8 +618,9 @@ function tick(c){
   o.snippet.position.set(-51+w*405,Math.sin(w*Math.PI)*117,65);o.snippet.scale.setScalar(.001+.98*Math.sin(Math.PI*w));
  }
  if(l>=3){
+  if(s.fx==='fail'&&s.test===6&&!c.manualStock&&t>1.1)pull(c);
   for(let j=0;j<3;j++)pipe(c,'reads',c.dataPaths[j],t*.42+j*.25,5,A);
-  if((s.fx==='intro'||s.fx==='end'||s.fx==='rebuild'&&l>=7)&&t>1.1&&!c.pulled)pull(c);
+  if((s.fx==='end'&&t>3.55||s.fx==='rebuild'&&l>=7)&&!c.pulled)pull(c);
   const u=c.pulled?E((c.stepT-c.pullTime)/.52):0;
   o.stockItem.visible=u<1;o.stockItem.position.set(163*u,92*u,42*u);
  }
@@ -480,8 +662,9 @@ function tick(c){
   for(const x of [-994,-518,518,994])pipe(c,'audit',[[x,1697,-264],[0,1655,-244],[0,1470,-185]],t*.46,3,c.wrong&&c.stepT-c.denyTime<1?R:A);
   [c.allowed,c.errors,c.allowed*2].forEach((v,i)=>{const h=Math.min(239,19*v);if(h)pix(c,'meters',(i-1)*78,1636+h/2,-151,[G,R,Y][i],1,h,1)});
  }
+ stageTest(c,s,t,liftY);
  if(s.fx==='remove'&&!c.connected)c.status=['','موظف البحث','مراجعة يدوية','تنفيذ يدوي','نقل يدوي','الطلب معلّق','المخزون ١'][s.index];
  if(s.fx==='fit'&&s.index===6&&!c.connected)c.status='المخزون ١';
  for(const a of Object.values(c.ink)){a.instanceMatrix.needsUpdate=true;a.instanceColor.needsUpdate=true}
 }
-export default {title,size:.55,frame:.49,steps,build,onStep,tick,actions,info,infoTitles:[['what','اللي بيحصل'],['cause','ليه؟']],stepsName:['المراحل','مرحلة'],apartAll:true,apartSkip:['dock','snippet','draft']};
+export default {title,size:.55,frame:.49,steps,build,onStep,tick,actions,info,infoTitles:[['what','اللي بيحصل'],['cause','ليه؟']],stepsName:['المراحل','مرحلة'],apartAll:true,apartSkip:['dock','snippet','draft','manualBook','leaf','loose','stopLamp','arm']};
