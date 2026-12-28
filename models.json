@@ -2,6 +2,53 @@
   "engine": 14,
   "models": [
     {
+      "id": "ai-company",
+      "title": "إزاي الذكاء الاصطناعي يبقى جزء من شغل الشركة؟",
+      "version": 1,
+      "category": "ذكاء صناعي",
+      "tags": [
+        "ذكاء اصطناعي",
+        "شركة",
+        "مخزن",
+        "خدمة العملاء",
+        "AI",
+        "API",
+        "RAG",
+        "AI Agent",
+        "workflow",
+        "ذكاء الأعمال"
+      ],
+      "sources": [
+        {
+          "title": "Anthropic — Building effective agents",
+          "url": "https://www.anthropic.com/research/building-effective-agents",
+          "used": "من استدعاء النموذج إلى الأدوات ومسارات العمل والاختيار بينها."
+        },
+        {
+          "title": "Lewis et al. — RAG",
+          "url": "https://arxiv.org/abs/2005.11401",
+          "used": "استرجاع النص المناسب قبل صياغة الرد."
+        },
+        {
+          "title": "Shopify — Inventory",
+          "url": "https://shopify.dev/docs/apps/build/inventory-management-apps",
+          "used": "الفرق بين وجود قطعة في المخزن وإتاحتها للبيع وتخصيصها لطلب."
+        },
+        {
+          "title": "PostgreSQL — Transaction isolation",
+          "url": "https://www.postgresql.org/docs/current/transaction-iso.html",
+          "used": "إعادة فحص شرط التوافر عند تزامن تحديثين على نفس السجل."
+        },
+        {
+          "title": "DHL Express Easy — Box 3",
+          "url": "https://www.dhl.com/content/dam/dhl/local/kr/dhl-express/documents/pdf/Express%20Easy%20-%20DHL%20EXPRESS%20KOREA%20Rate%202026.pdf#page=2",
+          "used": "نسب طرد الشحن ٣٣٧ × ٣٢٢ × ٩٢ مم. الشركة ومساراتها والأرقام التجارية أمثلة توضيحية."
+        }
+      ],
+      "timeline": false,
+      "strip": 1
+    },
+    {
       "id": "processor",
       "title": "إزاي البروسيسور بيشتغل؟",
       "version": 2,
