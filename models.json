@@ -377,7 +377,7 @@
     {
       "id": "car-engine",
       "title": "إزاي البنزين بيحرك العربية؟",
-      "version": 2,
+      "version": 3,
       "category": "محركات",
       "tags": [
         "موتور",
@@ -450,10 +450,30 @@
           "title": "Flywheel",
           "url": "https://en.wikipedia.org/wiki/Flywheel",
           "used": "تخزين زقة البستم وتكملة اللفة"
+        },
+        {
+          "title": "MAHLE: بداية تشغيل المحرك",
+          "url": "https://workshop-heroes.mahle.com/en/article/kickoff-for-a-long-life",
+          "used": "احتكاك الكرنك بالسبايك قبل ما الزيت يوصل"
+        },
+        {
+          "title": "Cars.com: Thermostat",
+          "url": "https://www.cars.com/auto-repair/glossary/thermostat",
+          "used": "ليه الموتور من غير ترموستات بيسخن ببطء"
+        },
+        {
+          "title": "Head gasket",
+          "url": "https://en.wikipedia.org/wiki/Head_gasket",
+          "used": "شغل الجوان وتسريب غاز الاحتراق"
+        },
+        {
+          "title": "AA1Car: Cylinder Head Components",
+          "url": "https://www.aa1car.com/library/cylinder_head_components.htm",
+          "used": "الكامة بتفتح الصباب والسوستة بتقفله"
         }
       ],
       "timeline": false,
-      "strip": 2
+      "strip": 3
     },
     {
       "id": "value-stream-map",
