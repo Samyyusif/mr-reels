@@ -2,6 +2,68 @@
   "engine": 16,
   "models": [
     {
+      "id": "company-ai",
+      "title": "ليه الشات لوحده مايكفيش الشركة؟",
+      "version": 1,
+      "category": "ذكاء اصطناعي",
+      "tags": [
+        "شات",
+        "موديل",
+        "شركة",
+        "موظف",
+        "إجازة",
+        "HR",
+        "أتمتة",
+        "داتابيز",
+        "RAG",
+        "system prompt",
+        "tool calling",
+        "function calling",
+        "workflow",
+        "agent",
+        "orchestration",
+        "evals",
+        "LLM",
+        "AI",
+        "مشكلة وحل",
+        "صلاحيات"
+      ],
+      "sources": [
+        {
+          "title": "How tool use works، توثيق Claude",
+          "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works",
+          "used": "الموديل بيطلب الأداة بس، والكود هو اللي بينفذ ويرجّع النتيجة"
+        },
+        {
+          "title": "Prompting best practices، توثيق Claude",
+          "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/be-clear-and-direct",
+          "used": "تشبيه الموديل بموظف جديد شاطر، والدور، وشرح السبب، والأمثلة"
+        },
+        {
+          "title": "Effective context engineering، Anthropic",
+          "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+          "used": "تقسيم التعليمات لأقسام والبداية بأقل نص، وضعف الدقة لما السياق يكبر"
+        },
+        {
+          "title": "Contextual Retrieval، Anthropic",
+          "url": "https://www.anthropic.com/engineering/contextual-retrieval",
+          "used": "خطوات RAG: التقطيع والـ Embeddings والبحث بالمعنى"
+        },
+        {
+          "title": "OWASP LLM06:2025 Excessive Agency",
+          "url": "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/",
+          "used": "التنفيذ بهوية المستخدم، والصلاحية في السيستم، والموافقة البشرية"
+        },
+        {
+          "title": "Building effective agents، Anthropic",
+          "url": "https://www.anthropic.com/engineering/building-effective-agents",
+          "used": "الفرق بين Workflow وAgent وOrchestrator، والحد الأقصى للفات"
+        }
+      ],
+      "timeline": false,
+      "strip": 1
+    },
+    {
       "id": "car-engine",
       "title": "إزاي البنزين بيحرك العربية؟",
       "version": 4,
