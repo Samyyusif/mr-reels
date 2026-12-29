@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 14;
+export const ENGINE_VERSION = 15;
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -472,7 +472,7 @@ function update(dt) {
       if (!p.held && !p.moved) { const e = current.apart === 1 ? current.off[p.name] : current.apart ? null : s.explode?.[p.name]; tmp.copy(p.home); if (e) tmp.add(tmpV(e)); p.pivot.position.lerp(tmp, ease); p.pivot.quaternion.slerp(IDQ, ease); p.pivot.scale.lerp(one, ease); }
     }
   }
-  updateHands(dt); updateBoard(dt); runSurfaces(); document.body.classList.toggle('writing', !renderer.xr.isPresenting && !!surfaceNow()); stage.updateMatrixWorld(true); shared.uStageInv.value.copy(free.matrixWorld).invert();
+  updateHands(dt); updateBoard(dt); updateScript(); runSurfaces(); document.body.classList.toggle('writing', !renderer.xr.isPresenting && !!surfaceNow()); stage.updateMatrixWorld(true); shared.uStageInv.value.copy(free.matrixWorld).invert();
   for (const { d, sp } of labels) {
     const p = current.ctx.parts[d.part]; sp.setText(typeof d.text === 'function' ? d.text(current.ctx) : d.text); sp.visible = cut > current.height;
     if (p) { p.local.getCenter(sp.position); sp.position.y = p.local.max.y; p.pivot.localToWorld(sp.position); stage.worldToLocal(sp.position); sp.position.y += 0.03; } else { stage.worldToLocal(free.localToWorld(sp.position.set(0, current.height, 0))); sp.position.y += 0.05; }
@@ -670,6 +670,23 @@ function sheet(W, H, field) {
   if (field) { const fg = new THREE.PlaneGeometry(w * 1.05, h + FOOT), fm = new THREE.ShaderMaterial({ uniforms: { uTime: shared.uTime, uShow: showing, uBlue: shared.uBlue, uEdge: shared.uEdge, uFoot: { value: FOOT / (h + FOOT) }, uRatio: { value: (h + FOOT) / (w * 1.05) } }, vertexShader: SHEET_V, fragmentShader: FIELD_F, transparent: true, depthWrite: false }), b = new THREE.Mesh(fg, fm); b.position.set(0, -FOOT / 2, -0.014); b.renderOrder = 6.5; m.add(b); mats.push(fm); geos.push(fg); }
   board.add(m); return { m, cv, g: cv.getContext('2d'), W, H, buttons: [], set opacity(v) { m.material.uniforms.opacity.value = v; e.material.uniforms.opacity.value = v * 0.42; }, get opacity() { return m.material.uniforms.opacity.value; }, redraw() { t.needsUpdate = true; }, free() { m.removeFromParent(); t.dispose(); for (const x of [...mats, ...geos]) x.dispose(); } };
 }
+/* What only the user sees. The headset records one eye (the left one unless its camera settings say otherwise), and every frame is drawn
+   once per eye. three.js gives the left eye layer 1 and the right eye layer 2, so a mesh on the layer of the other eye never reaches the video. */
+const cam = { script: true, board: true, left: true }; try { Object.assign(cam, JSON.parse(localStorage.getItem('cam') || '{}')); } catch {}
+function setCam(k, on) { cam[k] = on; try { localStorage.setItem('cam', JSON.stringify(cam)); } catch {} }
+const SW = 1280, SH = 330, unseen = () => cam.left ? 2 : 1;
+const script = (() => { const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4 * SH / SW), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); m.renderOrder = 20; m.visible = false; m.frustumCulled = false; scene.add(m); return { m, t, g: cv.getContext('2d'), key: '' }; })();
+function updateScript() {
+  const m = script.m, d = current?.def, i = current?.ctx.step ?? -1, text = d?.steps[Math.max(0, i)]?.say; m.visible = cam.script && renderer.xr.isPresenting && !!text; if (!m.visible) { script.key = ''; return; }
+  const key = current.entry.id + i, g = script.g; if (key !== script.key) {
+    script.key = key; g.clearRect(0, 0, SW, SH); g.fillStyle = 'rgba(2,14,30,.86)'; g.beginPath(); g.roundRect(0, 0, SW, SH, 36); g.fill();
+    let size = 84, l; do { size -= 2; pen(g, size, '#fff', 600); l = wrap(g, text, SW - 90); } while ((l.length > 2 || l.some(x => g.measureText(x).width > SW - 90)) && size > 40);
+    g.textAlign = 'center'; l.forEach((x, k) => g.fillText(x, SW / 2, 142 + (k - (l.length - 1) / 2) * size * 1.45)); pen(g, 32, C.edge, 500); g.textAlign = 'center'; g.fillText(i < 0 ? 'اقرص باليمين عشان تبدأ' : `${i + 1} من ${d.steps.length}`, SW / 2, SH - 34); script.t.needsUpdate = true;
+  }
+  // above the model, turned to the eyes; it follows the emitter when that moves to the table
+  m.layers.set(unseen()); stage.getWorldPosition(m.position); m.position.y += 0.6; m.lookAt(eyeAt);
+}
 let main = null, mainKey = '', hidden = false,  lastUI = -1; const knob = sheet(170, 170);
 const lightAt = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: C.edge, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })); lightAt.renderOrder = 8; lightAt.visible = false; board.add(lightAt);
 const pen = (g, size, color, weight = 500) => { g.font = `${weight} ${size}px Alexandria,system-ui,Tahoma,sans-serif`; g.fillStyle = color; g.direction = 'rtl'; g.textBaseline = 'middle'; };
@@ -680,14 +697,15 @@ function litButton(q, x, y, w, h, text, act, rgb = '55,138,221') {
   g.fillStyle = `rgb(${rgb})`; g.fillRect(x + 14, y + h - 5, w - 28, 5); let z = 41; do pen(g, --z, '#fff', 600); while (g.measureText(text).width > w - 44 && z > 26); g.textAlign = 'center'; g.fillText(text, x + w / 2, y + h / 2); q.buttons.push({ x, y, w, h, act });
 }
 function wrap(g, text, max) { const out = ['']; for (const w of text.split(' ')) { const t = out.at(-1) ? out.at(-1) + ' ' + w : w; if (g.measureText(t).width > max && out.at(-1)) out.push(w); else out[out.length - 1] = t; } return out; }
-const FOOTER = 118 + 20 + 94 + 16 + 94 + 40, extra = () => current.def.actions ? 114 : 0;
+const FOOTER = 118 + 20 + 94 + 16 + 94 + 16 + 94 + 40, extra = () => current.def.actions ? 114 : 0;
 function footer(q, y, open) {
   const w = PX / 2 - 50, L = 40, Rr = PX / 2 + 10, more = actionsNow(); more.forEach((a, i) => { const k = (PX - 80 - 20 * (more.length - 1)) / more.length; litButton(q, PX - 40 - k - i * (k + 20), y, k, 98, a.text, a.act, '181,212,244'); }); y += extra(); litButton(q, L, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
   litButton(q, Rr, y, w, 94, bedOn ? 'اقفل صوت الخلفية' : 'شغّل صوت الخلفية', () => setBed(!bedOn)); litButton(q, L, y, w, 94, glove ? 'إيدي عادية' : 'إيدي هولوجرام', () => setGlove(!glove)); y += 110;
-  litButton(q, Rr, y, w, 94, 'رجوع للموقع', leave); litButton(q, L, y, w, 94, 'إخفاء اللوحة', () => showBoard(false)); q.redraw();
+  litButton(q, Rr, y, w, 94, 'رجوع للموقع', leave); litButton(q, L, y, w, 94, 'إخفاء اللوحة', () => showBoard(false)); y += 110;
+  const k = (PX - 120) / 3; litButton(q, PX - 40 - k, y, k, 94, cam.script ? 'السكريبت: شغال' : 'السكريبت: مقفول', () => setCam('script', !cam.script)); litButton(q, 60 + k, y, k, 94, cam.board ? 'اللوحة: بتتسجل' : 'اللوحة: مش بتتسجل', () => setCam('board', !cam.board)); litButton(q, 40, y, k, 94, cam.left ? 'التسجيل: عين شمال' : 'التسجيل: عين يمين', () => setCam('left', !cam.left)); q.redraw();
 }
 function drawBoard() {
-  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name, glove, bedOn, actionsNow().map(a => a.text)].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
+  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name, glove, bedOn, ...Object.values(cam), actionsNow().map(a => a.text)].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
   const n = def.steps.length, ROW = 106, TOP = 104, H = TOP + n * ROW + 24 + FOOTER + extra();
   if (!main || main.H !== H) { main?.free(); main = sheet(PX, H, true); }
   const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 38, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار مرحلة عشان تبدأ' : 'المراحل', PX - 40, 58);
@@ -757,6 +775,7 @@ function updateBoard(dt) {
     if (b && h.zb === b && h.z > 0 && z <= 0 && z > -0.06) { h.poked = clock; fire(b); } h.z = z; h.zb = b;
   });
   if (!close) placeKnob(); const k = hotQ === knob; knob.opacity += ((k ? 1 : hidden ? 0.8 : 0.7) - knob.opacity) * (1 - Math.exp(-dt * 12)); const call = clock - hidAt < 2; if (call) knob.opacity = 1; knob.m.scale.setScalar(call ? 1.15 + 0.2 * Math.sin((clock - hidAt) * 9) : k ? 1.15 : 1);
+  const eye = cam.board ? 0 : unseen(); if (board.layers.mask !== 1 << eye || board.userData.main !== main) { board.userData.main = main; board.traverse(o => o.layers.set(eye)); }
   lightAt.visible = !!hot && hotQ === main; if (lightAt.visible) { main.m.add(lightAt); lightAt.scale.set(hot.w * PM, hot.h * PM, 1); lightAt.position.set((hot.x + hot.w / 2 - PX / 2) * PM, (main.H / 2 - hot.y - hot.h / 2) * PM, 0.001); }
 }
 for (const h of inputs) { h.dot = new THREE.Mesh(new THREE.RingGeometry(0.003, 0.0055, 24), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false })); h.dot.renderOrder = 9; h.dot.visible = false; board.add(h.dot); }
@@ -799,7 +818,7 @@ $('enter').disabled = $('enter').hidden = !ok || !library.length; $('noxr').hidd
 window.__mr = {
   goto, next, prev, loadModel, enter, stage, free, seek, get selected() { return selected; }, inputs, dimMat, renderer, startLoop: () => renderer.setAnimationLoop(loop),
   get current() { return current; }, get library() { return library; }, get shown() { return shown.map(m => m.id); }, get cut() { return cut; },
-  strip, look, draw, eye, route, toggleApart, toScreen(v) { const keep = camera.position.clone(); swayed(); camera.updateMatrixWorld(); v.project(camera); camera.position.copy(keep); camera.lookAt(orbit.target); camera.updateMatrixWorld(); const b = view.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, board, get main() { return main; }, knob, plateMat, gloves, cue, get sound() { return { audio, bus, bed }; }, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
+  cam, setCam, script, strip, look, draw, eye, route, toggleApart, toScreen(v) { const keep = camera.position.clone(); swayed(); camera.updateMatrixWorld(); v.project(camera); camera.position.copy(keep); camera.lookAt(orbit.target); camera.updateMatrixWorld(); const b = view.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, board, get main() { return main; }, knob, plateMat, gloves, cue, get sound() { return { audio, bus, bed }; }, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
   frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) { look(1 / 30); update(1 / 30); } orbit.update(); return draw(); },
 };
 window.__ready = true;
