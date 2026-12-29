@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 15;
+export const ENGINE_VERSION = 16;
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -588,6 +588,7 @@ function begin(h) {
   if ((u || lit) && (u?.near || lit && h.litNear || !(h.at || h.p0.distanceTo(stage.position) < 0.12))) {
     if (lit || u?.b) { h.mode = 'ui'; h.btn = lit || u.b; } else { h.mode = 'panel'; } board.updateWorldMatrix(true, false); h.rel = m.invert().multiply(board.matrixWorld); return;
   }
+  if (!h.at && onScript(h.p0)) { h.mode = 'script'; script.o0 = off.clone(); return; }
   if (penBegin(h)) return;
   renderer.xr.getCamera().getWorldQuaternion(tmpQ); h.right = new V3(1, 0, 0).applyQuaternion(tmpQ).setY(0).normalize();
   if (on && o.down && !o.wait && (o.mode === 'air' || o.mode === 'move')) {
@@ -603,7 +604,8 @@ function release(h, lost) {
   if (h.mode === 'two') { two = null; o.mode = 'used'; return; }
   if (h.mode === 'ui') { if (!lost && h.travel < 0.05) fire(h.btn); return; }
   if (h.mode === 'move') { if (tap) { selected = selected && distTo(selected, h.p0) <= 0.04 ? null : h.at; cue(selected ? 'pick' : 'drop'); } return; }
-  if (h.mode !== 'air' || !tap || clock - lastStep < 0.7) return;
+  if (h.mode === 'script' && !tap) { setCam('off', off.toArray().map(x => +x.toFixed(3))); return; }
+  if (h.mode !== 'air' && h.mode !== 'script' || !tap || clock - lastStep < 0.7) return;
   lastStep = clock; const idle = !current || current.ctx.step < 0;
   if (h.side === 'left') { idle ? cycleModel() : prev(); return; }
   if (!idle && current.def.timeline && !current.ctx.playing) { current.ctx.playing = true; cue('press'); return; } next();
@@ -627,6 +629,7 @@ function updateHands(dt) {
     if (h.mode === 'dim') dimMat.opacity = Math.min(0.85, Math.max(0, h.dim0 + (h.p0.y - hp.y) * 2.5));
     if (h.mode === 'ui' && h.btn === knob.buttons[0] && h.travel > 0.03) h.mode = 'panel'; // the knob is also a handle
     if (h.mode === 'panel' && h.travel > 0.012) setWorld(board, hm.compose(hp, hq, one).multiply(h.rel));
+    if (h.mode === 'script' && h.travel > 0.02) dragScript(hp.clone().sub(h.p0));
     if (h.mode === 'stage') stage.position.copy(h.s0).add(hp).sub(h.p0);
     if (h.mode === 'move' && h.travel > 0.012) setWorld(h.obj, hm.compose(hp, hq, one).multiply(h.rel));
     if (current?.def.timeline && h.side !== 'left' && (h.mode === 'air' || h.mode === 'scrub')) {
@@ -674,19 +677,23 @@ function sheet(W, H, field) {
    once per eye. three.js gives the left eye layer 1 and the right eye layer 2, so a mesh on the layer of the other eye never reaches the video. */
 const cam = { script: true, board: true, left: true }; try { Object.assign(cam, JSON.parse(localStorage.getItem('cam') || '{}')); } catch {}
 function setCam(k, on) { cam[k] = on; try { localStorage.setItem('cam', JSON.stringify(cam)); } catch {} }
-const SW = 1280, SH = 330, unseen = () => cam.left ? 2 : 1;
+const SW = 1400, SH = 500, SX = 0.46 / SW, off = new THREE.Vector3(...(cam.off || [0, -0.075, 0.2])), dirU = new THREE.Vector3(), toS = new THREE.Vector3(), unseen = () => cam.left ? 2 : 1;
 const script = (() => { const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4 * SH / SW), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); m.renderOrder = 20; m.visible = false; m.frustumCulled = false; scene.add(m); return { m, t, g: cv.getContext('2d'), key: '' }; })();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(SW * SX, SH * SX), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); m.renderOrder = 20; m.visible = false; m.frustumCulled = false; scene.add(m); return { m, t, g: cv.getContext('2d'), key: '' }; })();
+// A step's full narration is `read`; without it the short `say` is shown.
 function updateScript() {
-  const m = script.m, d = current?.def, i = current?.ctx.step ?? -1, text = d?.steps[Math.max(0, i)]?.say; m.visible = cam.script && renderer.xr.isPresenting && !!text; if (!m.visible) { script.key = ''; return; }
+  const m = script.m, d = current?.def, i = current?.ctx.step ?? -1, st = d?.steps[Math.max(0, i)], text = st?.read || st?.say; m.visible = cam.script && renderer.xr.isPresenting && !!text; if (!m.visible) { script.key = ''; return; }
   const key = current.entry.id + i, g = script.g; if (key !== script.key) {
-    script.key = key; g.clearRect(0, 0, SW, SH); g.fillStyle = 'rgba(2,14,30,.86)'; g.beginPath(); g.roundRect(0, 0, SW, SH, 36); g.fill();
-    let size = 84, l; do { size -= 2; pen(g, size, '#fff', 600); l = wrap(g, text, SW - 90); } while ((l.length > 2 || l.some(x => g.measureText(x).width > SW - 90)) && size > 40);
-    g.textAlign = 'center'; l.forEach((x, k) => g.fillText(x, SW / 2, 142 + (k - (l.length - 1) / 2) * size * 1.45)); pen(g, 32, C.edge, 500); g.textAlign = 'center'; g.fillText(i < 0 ? 'اقرص باليمين عشان تبدأ' : `${i + 1} من ${d.steps.length}`, SW / 2, SH - 34); script.t.needsUpdate = true;
+    script.key = key; let size = 62, l; do { size -= 2; pen(g, size, '#fff', 500); l = wrap(g, text, SW - 100); } while (l.length * size * 1.5 > SH - 90 && size > 34);
+    const lh = size * 1.5, H = l.length * lh + 86; g.clearRect(0, 0, SW, SH); g.fillStyle = 'rgba(2,14,30,.88)'; g.beginPath(); g.roundRect(0, 0, SW, H, 36); g.fill();
+    pen(g, size, '#fff', 500); g.textAlign = 'right'; l.forEach((x, k) => g.fillText(x, SW - 50, 28 + (k + 0.5) * lh)); pen(g, 30, C.edge, 500); g.textAlign = 'left'; g.fillText(i < 0 ? 'اقرص باليمين عشان تبدأ' : `${i + 1} من ${d.steps.length}`, 50, H - 32); script.t.needsUpdate = true;
   }
-  // above the model, turned to the eyes; it follows the emitter when that moves to the table
-  m.layers.set(unseen()); stage.getWorldPosition(m.position); m.position.y += 0.6; m.lookAt(eyeAt);
+  // below the model, between it and the user, wherever the user stands; off = sideways, up, towards the user
+  m.layers.set(unseen()); stage.getWorldPosition(toS); dirU.copy(eyeAt).sub(toS).setY(0); if (dirU.lengthSq() < 1e-4) dirU.set(0, 0, 1); dirU.normalize(); m.position.set(toS.x + dirU.z * off.x + dirU.x * off.z, toS.y + off.y, toS.z - dirU.x * off.x + dirU.z * off.z); m.lookAt(eyeAt);
 }
+/** Is a hand touching the script? Only from close by, so that pinches in the air still change the step. */
+function onScript(p) { if (!script.m.visible) return false; script.m.updateWorldMatrix(true, false); const q = script.m.worldToLocal(p.clone()); return Math.abs(q.z) < 0.045 && Math.abs(q.x) < SW * SX / 2 && Math.abs(q.y) < SH * SX / 2; }
+function dragScript(d) { off.set(d.x * dirU.z - d.z * dirU.x, d.y, d.x * dirU.x + d.z * dirU.z).add(script.o0); }
 let main = null, mainKey = '', hidden = false,  lastUI = -1; const knob = sheet(170, 170);
 const lightAt = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: C.edge, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })); lightAt.renderOrder = 8; lightAt.visible = false; board.add(lightAt);
 const pen = (g, size, color, weight = 500) => { g.font = `${weight} ${size}px Alexandria,system-ui,Tahoma,sans-serif`; g.fillStyle = color; g.direction = 'rtl'; g.textBaseline = 'middle'; };
@@ -818,7 +825,7 @@ $('enter').disabled = $('enter').hidden = !ok || !library.length; $('noxr').hidd
 window.__mr = {
   goto, next, prev, loadModel, enter, stage, free, seek, get selected() { return selected; }, inputs, dimMat, renderer, startLoop: () => renderer.setAnimationLoop(loop),
   get current() { return current; }, get library() { return library; }, get shown() { return shown.map(m => m.id); }, get cut() { return cut; },
-  cam, setCam, script, strip, look, draw, eye, route, toggleApart, toScreen(v) { const keep = camera.position.clone(); swayed(); camera.updateMatrixWorld(); v.project(camera); camera.position.copy(keep); camera.lookAt(orbit.target); camera.updateMatrixWorld(); const b = view.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, board, get main() { return main; }, knob, plateMat, gloves, cue, get sound() { return { audio, bus, bed }; }, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
+  cam, setCam, script, off, eyeAt, onScript, strip, look, draw, eye, route, toggleApart, toScreen(v) { const keep = camera.position.clone(); swayed(); camera.updateMatrixWorld(); v.project(camera); camera.position.copy(keep); camera.lookAt(orbit.target); camera.updateMatrixWorld(); const b = view.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, board, get main() { return main; }, knob, plateMat, gloves, cue, get sound() { return { audio, bus, bed }; }, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
   frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) { look(1 / 30); update(1 / 30); } orbit.update(); return draw(); },
 };
 window.__ready = true;

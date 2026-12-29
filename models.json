@@ -1,5 +1,5 @@
 {
-  "engine": 15,
+  "engine": 16,
   "models": [
     {
       "id": "ai-company",
@@ -377,7 +377,7 @@
     {
       "id": "car-engine",
       "title": "إزاي البنزين بيحرك العربية؟",
-      "version": 3,
+      "version": 4,
       "category": "محركات",
       "tags": [
         "موتور",
@@ -473,7 +473,7 @@
         }
       ],
       "timeline": false,
-      "strip": 3
+      "strip": 4
     },
     {
       "id": "value-stream-map",
