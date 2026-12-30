@@ -2,6 +2,142 @@
   "engine": 16,
   "models": [
     {
+      "id": "rag-types",
+      "title": "ليه الـ RAG بقى 16 نوع؟",
+      "version": 1,
+      "category": "ذكاء اصطناعي",
+      "tags": [
+        "RAG",
+        "retrieval",
+        "أنواع RAG",
+        "16 نوع",
+        "embedding",
+        "embeddings",
+        "إمبيدنج",
+        "chunk",
+        "vector",
+        "index",
+        "فهرس",
+        "hybrid",
+        "BM25",
+        "reranker",
+        "HyDE",
+        "fine tuning",
+        "multi modal",
+        "streaming",
+        "federated",
+        "ODQA",
+        "knowledge",
+        "contextual",
+        "memory",
+        "ذاكرة",
+        "multi step",
+        "graph",
+        "self rag",
+        "agentic",
+        "agent",
+        "modular",
+        "LLM",
+        "AI",
+        "موديل",
+        "شركة",
+        "عقد",
+        "مشتريات",
+        "منى",
+        "مشكلة وحل",
+        "استرجاع"
+      ],
+      "sources": [
+        {
+          "title": "RAG، Lewis 2020",
+          "url": "https://arxiv.org/abs/2005.11401",
+          "used": "استرجاع أقرب أجزاء وبعده كتابة، والنسختين: نفس الأجزاء للرد كله، أو أجزاء مختلفة لكل Token"
+        },
+        {
+          "title": "Contextual Retrieval، Anthropic",
+          "url": "https://www.anthropic.com/engineering/contextual-retrieval",
+          "used": "BM25 مع المعنى، وضياع الأكواد زي TS-999، و150 جزء يدخلوا الـ Reranker و20 يوصلوا للموديل"
+        },
+        {
+          "title": "Retrieve & Re-Rank، Sentence Transformers",
+          "url": "https://www.sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html",
+          "used": "الـ Reranker بيقرا السؤال والجزء مع بعض، وبطيء على كل الملفات"
+        },
+        {
+          "title": "DPR",
+          "url": "https://arxiv.org/abs/2004.04906",
+          "used": "البحث بالمعنى وبالكلمة، وعدد الأبعاد 768، والإجابة من مصدر عام كبير"
+        },
+        {
+          "title": "HyDE",
+          "url": "https://arxiv.org/abs/2212.10496",
+          "used": "الإجابة الافتراضية وإنها ممكن يبقى فيها غلط"
+        },
+        {
+          "title": "BAM Embeddings",
+          "url": "https://arxiv.org/abs/2411.07142",
+          "used": "التدريب على لغة المالية بيحسّن البحث"
+        },
+        {
+          "title": "ColPali",
+          "url": "https://arxiv.org/abs/2407.01449",
+          "used": "تحويل صورة الصفحة لأرقام تتقارن بالسؤال من غير OCR"
+        },
+        {
+          "title": "Streaming RAG",
+          "url": "https://arxiv.org/abs/2508.05662",
+          "used": "الـ index الثابت بيقدم، والتحديث الجزئي بدل البناء من الأول"
+        },
+        {
+          "title": "Federated RAG",
+          "url": "https://arxiv.org/abs/2603.25374",
+          "used": "البحث يتم عند كل جهة، والملفات تفضل مكانها. اتقرا الملخص"
+        },
+        {
+          "title": "TableRAG",
+          "url": "https://arxiv.org/abs/2506.10380",
+          "used": "تقسيم الجدول بيفصل الصف عن العمود، والحل استعلام على الجدول نفسه"
+        },
+        {
+          "title": "QReCC",
+          "url": "https://ar5iv.arxiv.org/html/2010.04898",
+          "used": "إعادة كتابة السؤال من المحادثة"
+        },
+        {
+          "title": "LongMemEval",
+          "url": "https://arxiv.org/abs/2410.10813",
+          "used": "ذاكرة بين المحادثات: تخزين واسترجاع وقراية"
+        },
+        {
+          "title": "IRCoT",
+          "url": "https://arxiv.org/abs/2212.10509",
+          "used": "نتيجة كل بحث تحدد البحث اللي بعده، وحد أقصى للخطوات"
+        },
+        {
+          "title": "GraphRAG",
+          "url": "https://arxiv.org/abs/2404.16130",
+          "used": "أسئلة عن الملفات كلها، واستخراج الأسماء والعلاقات. اتقرا الملخص"
+        },
+        {
+          "title": "Self-RAG",
+          "url": "https://arxiv.org/abs/2310.11511",
+          "used": "علامات التقييم: محتاج بحث؟ له علاقة؟ مسنود؟"
+        },
+        {
+          "title": "Agentic RAG",
+          "url": "https://arxiv.org/abs/2501.09136",
+          "used": "مشكلة الترتيب الثابت. اتقرا الملخص"
+        },
+        {
+          "title": "Modular RAG",
+          "url": "https://arxiv.org/abs/2407.21059",
+          "used": "تقسيم النظام لوحدات مستقلة تتركب بأشكال مختلفة. اتقرا الملخص"
+        }
+      ],
+      "timeline": false,
+      "strip": 1
+    },
+    {
       "id": "khufu-boat",
       "title": "إزاي مركب خوفو اتنقلت من غير ما تميل؟",
       "version": 1,
