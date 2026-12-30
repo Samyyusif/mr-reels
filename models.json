@@ -382,7 +382,7 @@
     {
       "id": "car-engine",
       "title": "إزاي البنزين بيحرك العربية؟",
-      "version": 4,
+      "version": 5,
       "category": "محركات",
       "tags": [
         "موتور",
@@ -478,7 +478,7 @@
         }
       ],
       "timeline": false,
-      "strip": 4
+      "strip": 5
     }
   ]
 }

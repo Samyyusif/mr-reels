@@ -15,7 +15,7 @@
 // مش مرسوم كمان: الردياتير، البطارية، علبة التروس. ومش مرسوم: أغطية السير، المارش، الحساسات، الأسلاك، وعازل حرارة العادم.
 const XC = [-131.25, -43.75, 43.75, 131.25], FIRE = [0, 540, 180, 360], R = 38.5, ROD = 122, CY = 307, CZ = 37, VX = 16.4, TILT = 11.15 * Math.PI / 180, S = Math.sin(TILT), C = Math.cos(TILT), DEG = Math.PI / 180, SEAT = 61.7;
 const R1 = 24 * 8 / 2 / Math.PI, R2 = 2 * R1;
-let theta = 0, run = 0, pace = 1, solo = false, open = true, camGo = 0, push = null, stay = false, HI = [0, 0, 0, 0], HE = [0, 0, 0, 0];
+let theta = 0, run = 0, pace = 1, solo = false, open = true, camGo = 0, push = null, stay = false, slip = 0, wheelAt = null, wheelV = null, HI = [0, 0, 0, 0], HE = [0, 0, 0, 0];
 
 // رفع الصباب من نفس معادلة شكل الكامة في build.py
 function lift(phi, L) { const p = Math.abs(phi) * DEG, h = 61 * DEG, am = 17 * L / 7.26, v = 2 * L / h, p2 = v / am, ap = v / (h - p2); return p >= h ? 0 : p <= p2 ? L - am * p * p / 2 : ap * (h - p) ** 2 / 2; }
@@ -49,51 +49,51 @@ const p2 = (name, o) => ({ [name]: o, [name + 'F']: o });
 const PRE = { yaw: -0.42, zoom: 1.32, at: [225, 30, 0] }, MID = { yaw: 0.35, zoom: 1.2, at: [0, 90, 0] }, BORE = { yaw: 0.35, zoom: 1.35, at: [0, 120, 0] };
 const late = (text, t = 0.9) => c => c.stepT > t ? text : '', turnOf = () => FIRE.map((_, i) => i).sort((a, b) => cyc(a) - cyc(b))[0] + 1;
 const red = (part, text, at, t) => ({ part, text: late(text, t), color: RED, ...(at && { at }) });
-const START = { tag: 'أبسط حل', say: 'عايز العجلة تلف بالبنزين. أبسط حل: نولّعه في علبة بحيطة بتتحرك.', focus: ['pistons'], fx: 'push', view: PRE, labels: [{ part: 'lid1', text: 'بنولّع بإيدينا' }], about: { name: 'أبسط حل', use: 'البنزين لما يتحرق بيسخن الغاز فيتمدد. السلندر بيحبسه، والبستم هو الحيطة الوحيدة اللي بتتحرك، فكل التمدد بقى زقة في اتجاه واحد.', why: 'السلندر مدور عشان الضغط يتوزع بالتساوي على جداره، وعشان البستم يقفل عليه من كل ناحية. قطره هنا 81 مم.' } };
+const START = { tag: 'أبسط حل', say: 'ولّعنا بنزين في علبة، وعايزينها تحرّك عربية.', focus: ['pistons'], fx: 'push', view: PRE, labels: [{ part: 'lid1', text: 'بنولّع بإيدينا' }], about: { name: 'أبسط حل', use: 'البنزين لما يتحرق بيسخن الغاز فيتمدد. السلندر بيحبسه، والبستم هو الحيطة الوحيدة اللي بتتحرك، فكل التمدد بقى زقة في اتجاه واحد.', why: 'السلندر مدور عشان الضغط يتوزع بالتساوي على جداره، وعشان البستم يقفل عليه من كل ناحية. قطره هنا 81 مم.' } };
 const FIRST = ['wheel', 'petrol', 'tube1', 'lid1', 'pistons', 'fire'];
 const LINKS = [
-  { tag: 'الكرنك', view: PRE, p: { say: 'البستم اتزق! بس في خط مستقيم، والعجلة واقفة.', focus: ['wheel'], fx: 'push', labels: [red('wheel', 'واقفة', [0, 0.012, 0], 0.7)], about: { name: 'مشكلة: زقة مستقيمة', what: 'البستم بينزل في خط مستقيم ويقف.', cause: 'مفيش حاجة تحول الخط المستقيم لدايرة، ولا حاجة ترجّع البستم لفوق تاني.' } },
-    f: { say: 'بيل وكرنك يحوّلوا الزقة للفة، زي بدال العجلة.', focus: ['crank1', 'rods'], add: ['rods', 'crank1'], drop: ['petrol'], fx: 'stall', about: 'crank' } },
-  { tag: 'الحدافة', view: PRE, p: { say: 'العجلة لفّت! بس وقفت بعد الزقة على طول.', focus: ['wheel'], fx: 'stall', labels: [red('wheel', 'وقفت', [0, 0.012, 0], 1)], about: { name: 'مشكلة: بيقف بعد الزقة', what: 'البستم وصل تحت والكرنك وقف معاه.', cause: 'النار بتزق والبستم نازل بس. باقي اللفة محتاجة حد يكملها ويطلّع البستم.' } },
-    f: { say: 'قرص تقيل يخزن الزقة ويكمّل بيها اللفة.', focus: ['flywheel'], add: ['flywheel'] } },
-  { tag: '4 سلندرات', view: PRE, p: { say: 'كمّلت لف. بس تسرع مع الزقة وتهدى بعدها، فبترعش.', focus: ['wheel'], fx: 'shake', labels: [red('wheel', 'بترعش', [0, 0.012, 0])], about: { name: 'مشكلة: رعشة وقوة قليلة', what: 'اللفة بتسرع مع الزقة وتبطأ بعدها.', cause: 'سلندر واحد بيزق نص لفة من كل لفتين. لو كبرنا الحدافة زيادة، العربية تتقل وتبطأ في الاستجابة.' } },
-    f: { view: MID, say: 'أربع سلندرات بالدور: زقة كل نص لفة.', focus: ['block'], add: ['block', 'caps', 'crank', 'lid4'], drop: ['tube1', 'lid1', 'crank1', 'wheel'], labels: [{ part: 'lid4', text: () => 'الدور على سلندر ' + turnOf() }] } },
-  { tag: 'الخلوص', view: BORE, p: { say: 'لفّة ناعمة! لحد ما البستم سخن، اتمدد، وقفش.', focus: ['pistons'], fx: 'jam', labels: [red('lid4', 'قفش', 0, 1.3)], about: { name: 'مشكلة: البستم قفش', what: 'الموتور لف شوية، وبعدين البستم مسك في الجدار.', cause: 'الألومنيوم بيتمدد بالحرارة أكتر من حديد البلوك، والبستم في وش النار ومقاسه على السلندر بالظبط.' } },
-    f: { say: 'صغّرنا البستم قد شعراية، فبقى له مكان يتمدد.', focus: ['pistons'], labels: [{ part: 'lid4', text: 'الخلوص 0.07 مم' }] } },
-  { tag: 'الشنابر', view: BORE, p: { say: 'بطّل يقفش. بس الضغط بيهرب من الشعراية دي.', focus: ['leak'], with: ['leak'], fx: 'blowby', labels: [red('lid4', 'ضغط بيهرب')], about: { name: 'مشكلة: تسريب', what: 'الغاز بينزل حوالين البستم لتحت بدل ما يزقه.', cause: 'المسافة اللي سبناها للتمدد هي نفسها طريق للهروب.' } },
-    f: { say: 'حلقات مفتوحة بتفرد على الجدار وتسد الطريق.', focus: ['rings'], add: ['rings'], labels: [{ part: 'lid4', text: '3 شنابر لكل بستم' }] } },
-  { tag: 'وش السلندر', p: { say: 'الضغط اتحبس. بس المحروق كمان اتحبس، ومفيش هوا جديد.', focus: ['fire'], fx: 'stale', labels: [red('lid4', 'هوا جديد: صفر')], about: { name: 'مشكلة: الموتور اتخنق', what: 'أول شحنة اتحرقت وفضلت جوه، فالموتور بطأ.', cause: 'الغطا سادة. النار محتاجة أكسجين جديد كل مرة، والمحروق لازم يخرج الأول.' } },
-    f: { say: 'سقف بأبواب، بنفتحها بإيدينا: هوا يدخل ومحروق يخرج.', focus: ['valvesIn', 'valvesEx'], add: ['head', 'headbolts', 'valvesIn', 'valvesEx', 'gas'], drop: ['lid4', 'fire'], about: 'valvesIn', slow: 0.4, labels: [{ part: 'head', text: 'بنفتحها بإيدينا' }] } },
-  { tag: 'الجوان', p: { say: 'بيتنفس! بس النار بتسرّب من بين السقف والبلوك.', focus: ['leak'], with: ['leak'], fx: 'seep', slow: 0.6, labels: [red('head', 'بيسرّب', 0, 0.5)], about: { name: 'مشكلة: السقف بيسرّب', what: 'النار بتخرج من بين البلوك ووش السلندر رغم المسامير.', cause: 'السطحين عمرهم ما بيبقوا مستويين تمامًا، والانفجار بيشد المسامير كل مرة.' } },
-    f: { say: 'جوان بينهم يسد الفراغ اللي المعدن ما بيسدوش.', focus: ['gasket'], add: ['gasket'], slow: 0.6 } },
-  { tag: 'الكامات', view: { yaw: 0.6, pitch: 0.12, zoom: 1.25, at: [0, 215, 0] }, p: { say: 'قفل تمام. زوّدنا السرعة، فإيدينا ما لحقتش تفتح الأبواب.', focus: ['valvesIn', 'valvesEx'], without: ['gas'], fx: 'shut', slow: 2, labels: [red('head', 'مقفولة', 0, 1)], about: { name: 'مشكلة: إيدينا ما لحقتش', what: 'السرعة زادت والصبابات فضلت مقفولة.', cause: 'كل صباب لازم يفتح ويقفل مرة كل لفتين، يعني 25 مرة في الثانية على 3000 لفة.' } },
-    f: { say: 'عمود عليه بيضة: كل لفة يزق الباب يفتح.', focus: ['camIn', 'camEx'], add: ['camIn', 'camEx', 'camcaps', 'lifters'], without: ['gas'], fx: 'stay', about: 'camEx', slow: 0.6 } },
-  { tag: 'السوست', view: { yaw: 0.6, pitch: 0.12, zoom: 1.25, at: [0, 215, 0] }, p: { say: 'فتح! بس ما رجعش يقفل لوحده.', focus: ['valvesIn', 'valvesEx'], without: ['gas'], fx: 'stay', held: true, slow: 0.6, labels: [red('camIn', 'فضل مفتوح', [0, 0.05, 0], 0.7)], about: { name: 'مشكلة: ما بيقفلش', what: 'الكامة فتحت الصباب وعدّت، وهو فضل مفتوح.', cause: 'الكامة بتزق بس، ما بتشدش. ومن غير قفل مفيش ضغط يتحبس.' } },
-    f: { say: 'سوستة ترجّعه مكانه أول ما البيضة تعدّي.', focus: ['springs'], add: ['springs'], slow: 0.5 } },
-  { tag: 'الكاتينة', view: { yaw: 0.95, zoom: 1.2, at: [-40, 150, 0] }, p: { say: 'بيفتح ويقفل. بس في معاد غلط، مش مع البستم.', focus: ['camIn', 'camEx'], without: ['gas'], fx: 'drift', slow: 0.5, labels: [{ part: 'camIn', text: late('مفتوح وقت الضغط'), color: RED, at: [0, 0.05, 0] }], about: { name: 'مشكلة: مفيش معاد', what: 'صباب السحب بيفتح والبستم طالع يضغط، فالشحنة بترجع بره.', cause: 'الكامة والكرنك كل واحد بيلف لوحده. لو الصباب فتح غلط، الضغط بيضيع.' } },
-    f: { say: 'سير مسنن يربطهم: لفتين كرنك، لفة كامة.', focus: ['timing'], add: ['timing', 'idler'], slow: 0.6, labels: [{ part: 'camIn', text: () => 'كرنك ' + (theta / 6.283185 % 2).toFixed(1) + ' لفة، كامة ' + (theta / 12.56637 % 1).toFixed(1), at: [0, 0.05, 0], size: 0.03 }] } },
-  { tag: 'السحب', view: { yaw: 2.4, zoom: 1.15, at: [0, 190, -80] }, p: { say: 'المعاد اتظبط. بس اللي داخل هوا بس، من غير بنزين.', focus: ['gas'], slow: 0.5, labels: [red('head', 'بنزين: صفر', [0, 0.05, 0])], about: { name: 'مشكلة: هوا من غير بنزين', what: 'الموتور بيسحب هوا لوحده، والبنزين لسه بنحطه بإيدينا.', cause: 'البنزين لازم يدخل بكمية محسوبة ويتبخر في الهوا قبل ما يتحرق.' } },
-    f: { say: 'مواسير توزّع الهوا، وفي كل واحدة رشاش بنزين.', focus: ['intake', 'injectors'], glass: true, add: ['intake', 'injectors'], slow: 0.5 } },
-  { tag: 'البوجيه', view: { yaw: 0.35, zoom: 1.3, at: [30, 210, 0] }, p: { say: 'الخليط جوه. بس إحنا لسه بنولّعه بإيدينا، ومش لاحقين.', focus: ['gas'], fx: 'dead', labels: [red('camIn', 'مش لاحقين نولّع', [0, 0.06, 0], 1.2)], about: { name: 'مشكلة: مين يولّع؟', what: 'الخليط دخل واتضغط، وما ولعش. الموتور لف شوية ووقف.', cause: 'على 3000 لفة الموتور ده محتاج 100 شرارة في الثانية، كل واحدة في معادها.' } },
-    f: { say: 'بوجيه لكل سلندر، وموزّع يدّيله الشرارة في دوره.', focus: ['plugs', 'distributor'], add: ['plugs', 'distributor'], slow: 0.6, labels: [{ part: 'camIn', text: () => 'شرارة سلندر ' + turnOf(), at: [0, 0.06, 0] }] } },
-  { tag: 'العادم', view: { yaw: 1.0, pitch: 0.12, zoom: 1.1, at: [0, 170, 90] }, p: { say: 'اشتغل لوحده! بس العادم السخن طالع في وشنا.', focus: ['leak'], with: ['leak'], fx: 'fume', slow: 0.7, labels: [red('camEx', 'عادم مكشوف', [0, 0.05, 0])], about: { name: 'مشكلة: العادم في وشنا', what: 'الغاز السخن خارج من جنب الموتور على طول.', cause: 'غاز سخن وسام وصوته عالي، ومفيش حاجة تاخده بعيد.' } },
+  { tag: 'الكرنك', view: PRE, p: { say: 'البستم اتزق! بس العجلة واقفة مكانها.', focus: ['wheel'], fx: 'push', labels: [red('wheel', 'واقفة', [0, 0.012, 0], 0.7)], about: { name: 'مشكلة: زقة مستقيمة', what: 'البستم بينزل في خط مستقيم ويقف.', cause: 'مفيش حاجة تحول الخط المستقيم لدايرة، ولا حاجة ترجّع البستم لفوق تاني.' } },
+    f: { say: 'بيل وكرنك، زي بدال العجلة. بس مين هيطلّع البستم تاني؟', focus: ['crank1', 'rods'], add: ['rods', 'crank1'], drop: ['petrol'], fx: 'stall', about: 'crank' } },
+  { tag: 'الحدافة', view: PRE, p: { say: 'نص لفة... ووقفت.', focus: ['wheel'], fx: 'stall', labels: [red('wheel', 'وقفت', [0, 0.012, 0], 1)], about: { name: 'مشكلة: بيقف بعد الزقة', what: 'البستم وصل تحت والكرنك وقف معاه.', cause: 'النار بتزق والبستم نازل بس. باقي اللفة محتاجة حد يكملها ويطلّع البستم.' } },
+    f: { say: 'قرص تقيل ياخد من الزقة ويكمّل اللفة.', focus: ['flywheel'], add: ['flywheel'] } },
+  { tag: '4 سلندرات', view: PRE, p: { say: 'بتلف، بس بترعش. زقة واحدة كل لفتين.', focus: ['wheel'], fx: 'shake', labels: [red('wheel', 'بترعش', [0, 0.012, 0])], about: { name: 'مشكلة: رعشة وقوة قليلة', what: 'اللفة بتسرع مع الزقة وتبطأ بعدها.', cause: 'سلندر واحد بيزق نص لفة من كل لفتين. لو كبرنا الحدافة زيادة، العربية تتقل وتبطأ في الاستجابة.' } },
+    f: { view: MID, say: 'أربعة بالدور: واحد طالع، والتاني بيزقه.', focus: ['block'], add: ['block', 'caps', 'crank', 'lid4'], drop: ['tube1', 'lid1', 'crank1', 'wheel'], labels: [{ part: 'lid4', text: () => 'واحد بس بيزق: سلندر ' + turnOf() }] } },
+  { tag: 'الخلوص', view: BORE, p: { say: 'لفّة ناعمة... وفجأة قفش.', focus: ['pistons'], fx: 'jam', labels: [red('lid4', 'قفش', 0, 1.3)], about: { name: 'مشكلة: البستم قفش', what: 'الموتور لف شوية، وبعدين البستم مسك في الجدار.', cause: 'الألومنيوم بيتمدد بالحرارة أكتر من حديد البلوك، والبستم في وش النار ومقاسه على السلندر بالظبط.' } },
+    f: { say: 'صغّرناه قد شعراية. خد بالك منها، هترجع لنا.', focus: ['pistons'], labels: [{ part: 'lid4', text: '0.07 مم، قد شعراية' }] } },
+  { tag: 'الشنابر', view: BORE, p: { say: 'رجعت: الضغط كله بيهرب من الشعراية.', focus: ['leak'], with: ['leak'], fx: 'blowby', labels: [red('lid4', 'ضغط بيهرب')], about: { name: 'مشكلة: تسريب', what: 'الغاز بينزل حوالين البستم لتحت بدل ما يزقه.', cause: 'المسافة اللي سبناها للتمدد هي نفسها طريق للهروب.' } },
+    f: { say: 'حلقات بتفرد على الجدار وتسد الطريق.', focus: ['rings'], add: ['rings'], labels: [{ part: 'lid4', text: '3 شنابر لكل بستم' }] } },
+  { tag: 'وش السلندر', p: { say: 'حبسنا الضغط، فحبسنا الدخان معاه. الموتور اتخنق.', focus: ['fire'], fx: 'stale', labels: [red('lid4', 'هوا جديد: صفر')], about: { name: 'مشكلة: الموتور اتخنق', what: 'أول شحنة اتحرقت وفضلت جوه، فالموتور بطأ.', cause: 'الغطا سادة. النار محتاجة أكسجين جديد كل مرة، والمحروق لازم يخرج الأول.' } },
+    f: { say: 'سقف بأبواب: هوا يدخل، ومحروق يخرج.', focus: ['valvesIn', 'valvesEx'], add: ['head', 'headbolts', 'valvesIn', 'valvesEx', 'gas'], drop: ['lid4', 'fire'], about: 'valvesIn', slow: 0.4, labels: [{ part: 'head', text: 'بنفتحها بإيدينا' }] } },
+  { tag: 'الجوان', p: { say: 'بيتنفس! بس بص بين السقف والبلوك.', focus: ['leak'], with: ['leak'], fx: 'seep', slow: 0.6, labels: [red('head', 'بيسرّب', 0, 0.5)], about: { name: 'مشكلة: السقف بيسرّب', what: 'النار بتخرج من بين البلوك ووش السلندر رغم المسامير.', cause: 'السطحين عمرهم ما بيبقوا مستويين تمامًا، والانفجار بيشد المسامير كل مرة.' } },
+    f: { say: 'طبقة رفيعة تتعصر وتملا الفراغ، زي جلدة الحنفية.', focus: ['gasket'], add: ['gasket'], slow: 0.6 } },
+  { tag: 'الكامات', view: { yaw: 0.6, pitch: 0.12, zoom: 1.25, at: [0, 215, 0] }, p: { say: '25 مرة في الثانية. إيدينا ما لحقتش.', focus: ['valvesIn', 'valvesEx'], without: ['gas'], fx: 'shut', slow: 2, labels: [red('head', '25 مرة في الثانية', 0, 1)], about: { name: 'مشكلة: إيدينا ما لحقتش', what: 'السرعة زادت والصبابات فضلت مقفولة.', cause: 'كل صباب لازم يفتح ويقفل مرة كل لفتين، يعني 25 مرة في الثانية على 3000 لفة.' } },
+    f: { say: 'عمود عليه بيضة تزق الباب. بتزق بس، خليك فاكر.', focus: ['camIn', 'camEx'], add: ['camIn', 'camEx', 'camcaps', 'lifters'], without: ['gas'], fx: 'stay', about: 'camEx', slow: 0.6 } },
+  { tag: 'السوست', view: { yaw: 0.6, pitch: 0.12, zoom: 1.25, at: [0, 215, 0] }, p: { say: 'فتح... وما قفلش.', focus: ['valvesIn', 'valvesEx'], without: ['gas'], fx: 'stay', held: true, slow: 0.6, labels: [red('camIn', 'فضل مفتوح', [0, 0.05, 0], 0.7)], about: { name: 'مشكلة: ما بيقفلش', what: 'الكامة فتحت الصباب وعدّت، وهو فضل مفتوح.', cause: 'الكامة بتزق بس، ما بتشدش. ومن غير قفل مفيش ضغط يتحبس.' } },
+    f: { say: 'البيضة تفتح، والسوستة تقفل.', focus: ['springs'], add: ['springs'], slow: 0.5 } },
+  { tag: 'الكاتينة', view: { yaw: 0.95, zoom: 1.2, at: [-40, 150, 0] }, p: { say: 'البستم بيضغط، والباب مفتوح في وشه.', focus: ['camIn', 'camEx'], without: ['gas'], fx: 'drift', slow: 0.5, labels: [{ part: 'camIn', text: late('مفتوح وقت الضغط'), color: RED, at: [0, 0.05, 0] }], about: { name: 'مشكلة: مفيش معاد', what: 'صباب السحب بيفتح والبستم طالع يضغط، فالشحنة بترجع بره.', cause: 'الكامة والكرنك كل واحد بيلف لوحده. لو الصباب فتح غلط، الضغط بيضيع.' } },
+    f: { say: 'سير مسنن: لفتين كرنك، لفة كامة.', focus: ['timing'], add: ['timing', 'idler'], slow: 0.6, labels: [{ part: 'camIn', text: () => 'كرنك ' + (theta / 6.283185 % 2).toFixed(1) + ' لفة، كامة ' + (theta / 12.56637 % 1).toFixed(1), at: [0, 0.05, 0], size: 0.03 }] } },
+  { tag: 'السحب', view: { yaw: 2.4, zoom: 1.15, at: [0, 190, -80] }, p: { say: 'بيسحب هوا بس. البنزين لسه علينا.', focus: ['gas'], slow: 0.5, labels: [red('head', 'بنزين: صفر', [0, 0.05, 0])], about: { name: 'مشكلة: هوا من غير بنزين', what: 'الموتور بيسحب هوا لوحده، والبنزين لسه بنحطه بإيدينا.', cause: 'البنزين لازم يدخل بكمية محسوبة ويتبخر في الهوا قبل ما يتحرق.' } },
+    f: { say: 'مواسير توزّع الهوا، ورشاش بنزين في كل واحدة.', focus: ['intake', 'injectors'], glass: true, add: ['intake', 'injectors'], slow: 0.5 } },
+  { tag: 'البوجيه', view: { yaw: 0.35, zoom: 1.3, at: [30, 210, 0] }, p: { say: 'الخليط جاهز. بس مين يولّعه 100 مرة في الثانية؟', focus: ['gas'], fx: 'dead', labels: [red('camIn', '100 ولعة في الثانية', [0, 0.06, 0], 1.2)], about: { name: 'مشكلة: مين يولّع؟', what: 'الخليط دخل واتضغط، وما ولعش. الموتور لف شوية ووقف.', cause: 'على 3000 لفة الموتور ده محتاج 100 شرارة في الثانية، كل واحدة في معادها.' } },
+    f: { say: 'بوجيه لكل سلندر، وموزّع يدّيله دوره.', focus: ['plugs', 'distributor'], add: ['plugs', 'distributor'], slow: 0.6, labels: [{ part: 'camIn', text: () => 'شرارة سلندر ' + turnOf(), at: [0, 0.06, 0] }] } },
+  { tag: 'العادم', view: { yaw: 1.0, pitch: 0.12, zoom: 1.1, at: [0, 170, 90] }, p: { say: 'شلنا إيدينا، واشتغل! بس العادم طالع في وشنا.', focus: ['leak'], with: ['leak'], fx: 'fume', slow: 0.7, labels: [red('camEx', 'عادم مكشوف', [0, 0.05, 0])], about: { name: 'مشكلة: العادم في وشنا', what: 'الغاز السخن خارج من جنب الموتور على طول.', cause: 'غاز سخن وسام وصوته عالي، ومفيش حاجة تاخده بعيد.' } },
     f: { say: 'ماسورة لكل سلندر، ويتجمعوا ويطلعوا بعيد.', focus: ['exhaust'], glass: true, add: ['exhaust'], slow: 0.7 } },
-  { tag: 'طلمبة الزيت', view: { yaw: 0.35, zoom: 1.08, at: [-10, 95, 0] }, p: { say: 'العادم بعد عننا. بس الحديد بيحك في الحديد، فبيسخن ويبطأ.', focus: ['crank'], without: ['gas'], fx: 'grind', labels: [red('crank', 'احتكاك', [0, -0.12, 0.08], 0.8)], about: { name: 'مشكلة: احتكاك', what: 'الكرنك بيلف على الكراسي ناشف، فبيبطأ ويسخن.', cause: 'المعدنين بيلمسوا بعض تحت حمل الانفجار. من غير زيت ممكن يلحموا في بعض.' } },
-    f: { say: 'طلمبة تحط بينهم طبقة زيت أرفع من شعرة.', focus: ['oilpump', 'oil'], add: ['oilpump', 'oil'], without: ['gas'], slow: 0.5 } },
-  { tag: 'الكارتير', view: { yaw: 0.3, pitch: 0.1, zoom: 1.02, at: [0, 70, 0] }, p: { say: 'بيلف على زيت. بس الزيت نازل على الأرض وهيخلص.', focus: ['leak'], with: ['leak'], without: ['gas'], fx: 'drip', slow: 0.5, labels: [red('crank', 'الزيت بيخلص', [0, -0.14, 0.1])], about: { name: 'مشكلة: الزيت بيضيع', what: 'الزيت عمل شغله وساح من الكراسي لتحت.', cause: 'مفيش حاجة تجمعه وترجعه للطلمبة، فالدورة مفتوحة من آخرها.' } },
+  { tag: 'طلمبة الزيت', view: { yaw: 0.35, zoom: 1.08, at: [-10, 95, 0] }, p: { say: 'حديد بيحك في حديد، وبيسخن ويبطأ.', focus: ['crank'], without: ['gas'], fx: 'grind', labels: [red('crank', 'احتكاك', [0, -0.12, 0.08], 0.8)], about: { name: 'مشكلة: احتكاك', what: 'الكرنك بيلف على الكراسي ناشف، فبيبطأ ويسخن.', cause: 'المعدنين بيلمسوا بعض تحت حمل الانفجار. من غير زيت ممكن يلحموا في بعض.' } },
+    f: { say: 'طلمبة تعوّمه على زيت. طب وأول ثانية قبل ما يوصل؟', focus: ['oilpump', 'oil'], add: ['oilpump', 'oil'], without: ['gas'], slow: 0.5 } },
+  { tag: 'الكارتير', view: { yaw: 0.3, pitch: 0.1, zoom: 1.02, at: [0, 70, 0] }, p: { say: 'الزيت بيعمل شغله، وينزل على الأرض.', focus: ['leak'], with: ['leak'], without: ['gas'], fx: 'drip', slow: 0.5, labels: [red('crank', 'الزيت بيخلص', [0, -0.14, 0.1])], about: { name: 'مشكلة: الزيت بيضيع', what: 'الزيت عمل شغله وساح من الكراسي لتحت.', cause: 'مفيش حاجة تجمعه وترجعه للطلمبة، فالدورة مفتوحة من آخرها.' } },
     f: { say: 'حوض يلمّه، ومصفاة في أغوط حتة ترجّعه.', focus: ['pan', 'strainer'], add: ['pan', 'strainer'], without: ['gas'], about: 'pan', slow: 0.5, glass: true } },
-  { tag: 'الفلتر', view: { yaw: 0.45, zoom: 1.08, at: [-10, 95, 20] }, p: { say: 'الزيت بيلف. بس بيلف معاه رايش المعدن.', focus: ['leak'], with: ['leak'], without: ['gas'], fx: 'chips', slow: 0.5, labels: [red('crank', 'رايش في الزيت', [0, 0, 0.1])], about: { name: 'مشكلة: زيت وسخ', what: 'حتت معدن صغيرة ماشية مع الزيت للكراسي.', cause: 'الأجزاء الجديدة بتطلّع رايش والحرق بيطلّع كربون، والمصفاة بتمسك الكبير بس.' } },
-    f: { say: 'فلتر في السكة قبل ما يوصل للكرنك.', focus: ['oilfilter'], glass: true, add: ['oilfilter'], without: ['gas'], slow: 0.5 } },
-  { tag: 'السبايك', view: { yaw: 0.35, pitch: -0.05, zoom: 1.05, at: [-10, 85, 0] }, p: { say: 'الزيت نضيف. بس قبل ما يوصل، أول ثانية بتاكل الكرنك.', focus: ['leak'], with: ['leak'], without: ['gas', 'oil', 'pan'], fx: 'dry', labels: [red('crank', 'لسه مفيش زيت', [0, -0.13, 0.08], 0.4)], about: { name: 'مشكلة: أول ثانية ناشفة', what: 'الموتور لسه قايم، والطلمبة لسه ما وصّلتش الزيت.', cause: 'لما الموتور يقف، طبقة الزيت بتروح والكرنك بيقعد على المعدن. كل تشغيلة بتبدأ بلمسة.' } },
-    f: { say: 'سبيكة طرية تتاكل هي، والكرنك الغالي يعيش.', focus: ['mains'], add: ['mains'], without: ['gas', 'pan'], slow: 0.5 } },
-  { tag: 'الغطا', view: { yaw: 0.35, pitch: 0.18, zoom: 1.2, at: [0, 250, 0] }, p: { say: 'الكرنك في أمان. بس الكامات بتطرطش الزيت بره.', focus: ['leak'], with: ['leak'], without: ['gas', 'oil'], fx: 'splash', labels: [red('camIn', 'زيت بيطير', [0, 0.08, 0])], about: { name: 'مشكلة: طرطشة', what: 'الزيت اللي بيزيت الكامات بيطير بره الموتور.', cause: 'الكامات بتلف بسرعة والوش مفتوح من فوق.' } },
+  { tag: 'الفلتر', view: { yaw: 0.45, zoom: 1.08, at: [-10, 95, 20] }, p: { say: 'الزيت رجع، ومعاه رايش معدن.', focus: ['leak'], with: ['leak'], without: ['gas'], fx: 'chips', slow: 0.5, labels: [red('crank', 'رايش في الزيت', [0, 0, 0.1])], about: { name: 'مشكلة: زيت وسخ', what: 'حتت معدن صغيرة ماشية مع الزيت للكراسي.', cause: 'الأجزاء الجديدة بتطلّع رايش والحرق بيطلّع كربون، والمصفاة بتمسك الكبير بس.' } },
+    f: { say: 'فلتر يمسك الرايش قبل ما يوصل للكرنك.', focus: ['oilfilter'], glass: true, add: ['oilfilter'], without: ['gas'], slow: 0.5 } },
+  { tag: 'السبايك', view: { yaw: 0.35, pitch: -0.05, zoom: 1.05, at: [-10, 85, 0] }, p: { say: 'نرجع لأول ثانية: الكرنك بيلف من غير زيت.', focus: ['leak'], with: ['leak'], without: ['gas', 'oil', 'pan'], fx: 'dry', labels: [red('crank', 'لسه مفيش زيت', [0, -0.13, 0.08], 0.4)], about: { name: 'مشكلة: أول ثانية ناشفة', what: 'الموتور لسه قايم، والطلمبة لسه ما وصّلتش الزيت.', cause: 'لما الموتور يقف، طبقة الزيت بتروح والكرنك بيقعد على المعدن. كل تشغيلة بتبدأ بلمسة.' } },
+    f: { say: 'معدن طري يتاكل هو، والكرنك الغالي يعيش.', focus: ['mains'], add: ['mains'], without: ['gas', 'pan'], slow: 0.5, labels: [{ part: 'crank', text: 'دي اللي تتاكل', at: [0, -0.13, 0.08] }] } },
+  { tag: 'الغطا', view: { yaw: 0.35, pitch: 0.18, zoom: 1.2, at: [0, 250, 0] }, p: { say: 'تحت أمان. فوق، الزيت بيطرطش بره.', focus: ['leak'], with: ['leak'], without: ['gas', 'oil'], fx: 'splash', labels: [red('camIn', 'زيت بيطير', [0, 0.08, 0])], about: { name: 'مشكلة: طرطشة', what: 'الزيت اللي بيزيت الكامات بيطير بره الموتور.', cause: 'الكامات بتلف بسرعة والوش مفتوح من فوق.' } },
     f: { say: 'غطا خفيف، شغلته يقفل وبس.', focus: ['cover'], add: ['cover'], without: ['gas', 'oil'] } },
-  { tag: 'المية', view: { yaw: 0.45, zoom: 1.15, at: [-20, 140, 0] }, p: { say: 'مفيش نقطة ضايعة. بس الحرارة بتزيد ومحدش بيشيلها.', focus: ['leak'], with: ['leak'], without: ['gas', 'oil'], fx: 'heat', labels: [{ part: 'cover', text: c => 'الحرارة ' + '▲'.repeat(1 + Math.floor(c.stepT / 0.7) % 5), color: RED }], about: { name: 'مشكلة: سخونة', what: 'الحرارة بتتجمع في البلوك والوش كل دورة.', cause: 'جزء كبير من حرارة البنزين بيروح للمعدن. لو ما خرجتش، الزيت يفقد شغله والوش يتعوج.' } },
-    f: { say: 'مية تلف حوالين السلندرات، وطلمبة الكرنك بيلفها.', focus: ['water', 'waterpump'], add: ['water', 'waterpump', 'waterpipes', 'crankpulley', 'belt1'], without: ['gas', 'oil'], about: 'water', slow: 0.5 } },
-  { tag: 'الترموستات', view: { yaw: -0.35, pitch: 0.15, zoom: 1.15, at: [60, 120, -20] }, p: { say: 'برد! بس الصبح بيفضل ساقع وقت طويل.', focus: ['water'], without: ['gas', 'oil'], slow: 0.5, labels: [{ part: 'cover', text: late('لسه ساقع', 0.7), color: ICE }], about: { name: 'مشكلة: بيسخن ببطء', what: 'المية رايحة الردياتير من أول ثانية، فبتبرد موتور لسه ما سخنش.', cause: 'الموتور الساقع بيحرق بنزين أكتر ويتاكل أسرع.' } },
-    f: { say: 'باب شمع: مقفول وهو ساقع، ويفتح عند 82.', focus: ['thermostat'], glass: true, add: ['thermostat'], without: ['gas', 'oil'], slow: 0.5, labels: [{ part: 'cover', text: 'يفتح عند 82 درجة' }] } },
-  { tag: 'الدينامو', view: { yaw: 1.0, zoom: 1.0, at: [-90, 100, 0] }, p: { say: 'حرارته مظبوطة. بس الشرارة والرشاش بيفضّوا البطارية.', focus: ['plugs', 'injectors'], without: ['gas', 'oil', 'water'], labels: [{ part: 'cover', text: c => { const n = Math.min(4, Math.floor(c.stepT / 0.6)); return 'البطارية ' + '●'.repeat(4 - n) + '○'.repeat(n); }, color: RED }], about: { name: 'مشكلة: البطارية بتفضى', what: 'كل شرارة وكل رشة بنزين بتاخد كهربا.', cause: 'البطارية بتخزن بس، مش بتولد.' } },
-    f: { say: 'دينامو على نفس السير يرجّع الكهربا للبطارية.', focus: ['alternator', 'accbelt'], add: ['alternator', 'accbelt'], drop: ['belt1'], without: ['gas', 'oil', 'water'], labels: [{ part: 'cover', text: 'البطارية ●●●●' }] } },
+  { tag: 'المية', view: { yaw: 0.45, zoom: 1.15, at: [-20, 140, 0] }, p: { say: 'كل ولعة بتسيب حرارة، ومحدش بيشيلها.', focus: ['leak'], with: ['leak'], without: ['gas', 'oil'], fx: 'heat', labels: [{ part: 'cover', text: c => 'الحرارة ' + '▲'.repeat(1 + Math.floor(c.stepT / 0.7) % 5), color: RED }], about: { name: 'مشكلة: سخونة', what: 'الحرارة بتتجمع في البلوك والوش كل دورة.', cause: 'جزء كبير من حرارة البنزين بيروح للمعدن. لو ما خرجتش، الزيت يفقد شغله والوش يتعوج.' } },
+    f: { say: 'مية تاخد الحرارة. وفاضل سؤال: الشرارة كهربتها منين؟', focus: ['water', 'waterpump'], add: ['water', 'waterpump', 'waterpipes', 'crankpulley', 'belt1'], without: ['gas', 'oil'], about: 'water', slow: 0.5 } },
+  { tag: 'الترموستات', view: { yaw: -0.35, pitch: 0.15, zoom: 1.15, at: [60, 120, -20] }, p: { say: 'حلّينا السخونة، فبقى يفضل ساقع كل صبح.', focus: ['water'], without: ['gas', 'oil'], slow: 0.5, labels: [{ part: 'cover', text: late('لسه ساقع', 0.7), color: ICE }], about: { name: 'مشكلة: بيسخن ببطء', what: 'المية رايحة الردياتير من أول ثانية، فبتبرد موتور لسه ما سخنش.', cause: 'الموتور الساقع بيحرق بنزين أكتر ويتاكل أسرع.' } },
+    f: { say: 'باب بشمع: يفتح لوحده عند 82 درجة.', focus: ['thermostat'], glass: true, add: ['thermostat'], without: ['gas', 'oil'], slow: 0.5, labels: [{ part: 'cover', text: 'يفتح عند 82 درجة' }] } },
+  { tag: 'الدينامو', view: { yaw: 1.0, zoom: 1.0, at: [-90, 100, 0] }, p: { say: 'الشرارة بتسحب من البطارية، والبطارية بتفضى.', focus: ['plugs', 'injectors'], without: ['gas', 'oil', 'water'], labels: [{ part: 'cover', text: c => { const n = Math.min(4, Math.floor(c.stepT / 0.6)); return 'البطارية ' + '●'.repeat(4 - n) + '○'.repeat(n); }, color: RED }], about: { name: 'مشكلة: البطارية بتفضى', what: 'كل شرارة وكل رشة بنزين بتاخد كهربا.', cause: 'البطارية بتخزن بس، مش بتولد.' } },
+    f: { say: 'الموتور يلفّ دينامو، والدينامو يشحنها.', focus: ['alternator', 'accbelt'], add: ['alternator', 'accbelt'], drop: ['belt1'], without: ['gas', 'oil', 'water'], labels: [{ part: 'cover', text: 'البطارية ●●●●' }] } },
 ];
 const INNER = ['headbolts', 'camcaps', 'gasket', 'oil', 'water', 'rings', 'mains', 'strainer'], WHOLE = NAMES.filter(n => !['petrol', 'tube1', 'lid1', 'lid4', 'crank1', 'belt1', 'fire', 'leak', 'oil', 'water', ...INSIDE, ...INNER].includes(n)), WIDE = { yaw: -0.36, zoom: 0.86, at: [80, 90, 0] };
 const less = (list, out = []) => NAMES.filter(n => !list.includes(n) || out.includes(n));
@@ -105,8 +105,34 @@ function plan(apart) {
     const e = Object.fromEntries((l.f.add || []).filter(n => !FLOWS.includes(n)).map(n => [n, far(n)])); 
     add(l, l.p, { tag: l.tag, explode: e }); (l.f.add || []).forEach(n => on.add(n)); (l.f.drop || []).forEach(n => on.delete(n)); add(l, l.f, { view: l.f.view || l.view || MID });
   }
-  steps.push({ tag: 'النظام كامل', say: 'دخل بنزين، وطلعت لفة. وكل جزء حل مشكلة.', hide: less(WHOLE), labels: [{ text: 'بنزين ← حرارة ← زقة ← لفة' }], slow: 0.8, view: WIDE, about: { name: 'النظام كامل', what: 'رجعنا للغرض: العجلة بتلف. بينها وبين الموتور علبة تروس مش مرسومة هنا.', cause: 'مفيش جزء اتحط زيادة. شيل أي واحد، هترجع المشكلة اللي قبله.' } });
+  steps.push({ tag: 'النظام كامل', say: 'العلبة بقت موتور: دخلها بنزين، وطلّعت لفة.', hide: less(WHOLE), labels: [{ text: () => bad ? '' : 'بنزين ← حرارة ← زقة ← لفة' }, { text: () => bad && bad[2] !== ICE ? say(bad) : '', color: RED }, { text: () => bad && bad[2] === ICE ? say(bad) : '', color: ICE }], slow: 0.8, view: WIDE, about: { name: 'النظام كامل', what: 'رجعنا للغرض: العجلة بتلف. بينها وبين الموتور علبة تروس مش مرسومة هنا.', cause: 'مفيش جزء اتحط زيادة. شيل أي واحد، هترجع المشكلة اللي قبله.' } });
   return steps;
+}
+
+// آخر خطوة: الجزء اللي يتسحب بالإيد، العطل بتاعه يرجع. [نوع العطل، الكلام اللي بيظهر]. لو رجع قريب من مكانه يركب لوحده
+// stop: الموتور يلف شوية ويقف. free: الموتور شغال والعجلة مفصولة عنه. belt: الكامات تقف والموتور يقف. الباقي نفس أسماء fx
+const TORN = {
+  flywheel: ['free', 'العجلة وقفت'], wheel: ['free', 'العربية واقفة'], crank: ['stop', 'مفيش لفة'], caps: ['stop', 'مفيش لفة'], rods: ['stop', 'الزقة ما وصلتش'], pistons: ['stop', 'مفيش حاجة تتزق'],
+  block: ['stop', 'الضغط هرب'], head: ['stop', 'الضغط هرب'], valvesIn: ['stop', 'الضغط هرب'], valvesEx: ['stop', 'الضغط هرب'], springs: ['stop', 'الأبواب مش بتقفل'], lifters: ['stop', 'الأبواب مش بتفتح'], camIn: ['stop', 'الأبواب مش بتفتح'], camEx: ['stop', 'الأبواب مش بتفتح'],
+  timing: ['belt', 'الأبواب وقفت'], idler: ['belt', 'السير ارتخى'], intake: ['stop', 'مفيش خليط'], injectors: ['stop', 'بنزين: صفر'], plugs: ['stop', 'مفيش شرارة'], distributor: ['stop', 'مفيش شرارة'],
+  exhaust: ['fume', 'عادم مكشوف'], cover: ['splash', 'زيت بيطير'], pan: ['drip', 'الزيت بيخلص'], oilpump: ['grind', 'مفيش زيت'], oilfilter: ['chips', 'رايش في الزيت'],
+  waterpump: ['heat'], waterpipes: ['heat'], accbelt: ['heat'], crankpulley: ['heat'], alternator: ['drain'], thermostat: ['cold', 'هيفضل ساقع', ICE],
+};
+let bad = null, badName = null, badT = 0, still = {};
+const say = b => b[0] === 'heat' ? 'الحرارة ' + '▲'.repeat(1 + Math.floor(badT / 0.7) % 5) : b[0] === 'drain' ? 'البطارية ' + '●'.repeat(4 - Math.min(4, Math.floor(badT / 0.6))) + '○'.repeat(Math.min(4, Math.floor(badT / 0.6))) : b[1];
+const NEAR = 60; // مم: أقرب من كده يعتبر راجع مكانه
+function torn(ctx, s, dt) {
+  let out = null;
+  for (const [n, p] of Object.entries(ctx.parts)) {
+    if (!p.moved) { delete still[n]; continue; }
+    const d = p.pivot.position.distanceTo(p.home), k = still[n] ??= { p: p.pivot.position.clone(), t: 0 };
+    if (k.p.distanceTo(p.pivot.position) > 1) { k.p.copy(p.pivot.position); k.t = 0; } else k.t += dt;
+    if (d < NEAR) { if (k.t > 0.35) p.moved = false; continue; }
+    if (TORN[n] && !(s.hide || []).includes(n) && (!out || n === badName)) out = n;
+  }
+  if (out !== badName) { badName = out; badT = 0; } else badT += dt;
+  bad = out ? TORN[out] : null;
+  const leaks = bad && ['fume', 'splash', 'drip', 'chips', 'heat'].includes(bad[0]); s.hide = leaks ? s.whole.filter(n => n !== 'leak') : s.whole; s.focus = leaks ? ['leak'] : undefined;
 }
 
 const model = {
@@ -242,10 +268,10 @@ const model = {
     for (let j = 0; j < 117; j++) { const [z, y, f] = BELT.at(s + j * BELT.L / 117), rz = Math.sin(f), ry = -Math.cos(f); q.makeBasis(new ctx.THREE.Vector3(0, Math.sin(f), Math.cos(f)), new ctx.THREE.Vector3(0, -ry, -rz), new ctx.THREE.Vector3(1, 0, 0)); m.copy(q).setPosition(-234.5, y + ry * 1.7, z + rz * 1.7); ctx.teeth.setMatrixAt(j, m); } ctx.teeth.instanceMatrix.needsUpdate = true;
   },
 
-  onStep(ctx, i) { const s = this.steps[i]; if (s?.fx === 'stall') theta = FIRE[3] * DEG; if (s?.fx === 'dry') pace = 0; if (s?.fx === 'stay') { HI.fill(s.held ? 7 : 0); HE.fill(s.held ? 6.7 : 0); } },
+  onStep(ctx, i) { const s = this.steps[i], z = this.steps.at(-1), w = ctx.parts.wheel.local; w.min.x = Math.max(w.min.x, 345); /* مسك العجلة من الكاوتش بس، عشان عمودها ما يغطيش على الحدافة */ z.hide = z.whole; z.focus = undefined; bad = badName = null; badT = 0; still = {}; if (s?.fx === 'stall') theta = FIRE[3] * DEG; if (s?.fx === 'dry') pace = 0; if (s?.fx === 'stay') { HI.fill(s.held ? 7 : 0); HE.fill(s.held ? 6.7 : 0); } },
 
   tick(ctx) {
-    const s = this.steps[ctx.step], fx = ctx.fx = s?.fx, dt = ctx.dt, e = 1 - Math.exp(-dt * 4), t = ctx.stepT, shown = n => !!s && !(s.hide || []).includes(n), c = ctx.spin, T = 3.2;
+    const s = this.steps[ctx.step], dt = ctx.dt; if (s?.whole) torn(ctx, s, dt); const fx = ctx.fx = bad ? bad[0] : s?.fx, e = 1 - Math.exp(-dt * 4), t = ctx.stepT, shown = n => !!s && !(s.hide || []).includes(n), c = ctx.spin, T = 3.2;
     solo = shown('tube1'); open = fx !== 'shut' || t < 0.7; stay = fx === 'stay'; push = null; ctx.tube.position.x = 0; let goal = s?.slow ?? 1;
     if (fx === 'push') { const u = t % T, d = 1 - Math.pow(1 - Math.min(1, u / 0.55), 3), back = Math.max(0, (u - T + 0.6) / 0.6), k = d * (1 - back * back * (3 - 2 * back)); push = { y: ROD + R - 77 * k, hot: u < 0.55 ? 1 - u : back > 0 ? 0 : 0.3 }; }
     // من غير حدافة: الزقة بتوصّله تحت ويقف، وبعدها بنرجّعه للأول
@@ -254,62 +280,66 @@ const model = {
     else {
       if (fx === 'shake') { goal = cyc(3) < 180 ? 2.1 : 0.45; ctx.tube.position.x = 2.2 * Math.sin(t * 46); }
       if (fx === 'jam' || fx === 'dead') { const u = t % 5.5; goal = u < 0.9 ? 1 : 0; if (fx === 'jam' && u > 1.4 && u < 2.2) theta += 0.012 * Math.sin(u * 60); }
+      if (fx === 'stop' || fx === 'belt') goal = badT < 0.5 ? 0.6 : 0;
+      if (fx === 'drain' && badT > 2.6) goal = 0; // البطارية فضيت، مفيش شرارة
+      if (badName === 'flywheel') goal = theta % Math.PI < 1.6 ? 1.5 : 0.35; // من غير الحدافة اللفة بتبقى مقطعة
       if (fx === 'grind' && t > 0.8) goal = 0.25 + 0.12 * Math.sin(t * 9);
       if (fx === 'stale' && t > 0.8) goal = 0.2;
       if (fx === 'dry') goal = 0.7;
       pace += (goal - pace) * (goal > 0 ? e : 1 - Math.exp(-dt * 9)); theta = (theta + dt * T * pace) % (Math.PI * 2 * 1440);
     }
-    camGo += ((fx === 'drift' ? -180 : 0) - camGo) * e; if (Math.abs(camGo) < 0.01) camGo = 0; ctx.noEx = !shown('exhaust');
-    this.move(ctx); c.wheel.rotation.x = fx === 'push' || !shown('crank1') && !shown('crank') ? 0 : theta;
+    if (fx === 'belt') camGo -= dt * T * pace / DEG; // السير مش موجود، فالكامة ثابتة والكرنك بيكمّل
+    else { if (camGo < -360) camGo = wrap(camGo); camGo += ((fx === 'drift' ? -180 : 0) - camGo) * e; } if (Math.abs(camGo) < 0.01) camGo = 0; ctx.noEx = !shown('exhaust') || badName === 'exhaust';
+    this.move(ctx); c.wheel.rotation.x = fx === 'push' || !shown('crank1') && !shown('crank') ? 0 : theta - slip; if (fx === 'free') { wheelAt ??= c.wheel.rotation.x; wheelV = Math.max(0, (wheelV ?? T) - dt * 5); wheelAt += wheelV * dt; c.wheel.rotation.x = wheelAt; slip = theta - wheelAt; } else { wheelAt = wheelV = null; if (!s?.whole) slip = 0; }
     run += dt * pace * 90; if (shown('oil')) { const pan = shown('mains') || shown('strainer'), fil = shown('oilfilter'); ctx.oil(run, (q, y) => (pan || y > -60) && (q > 1 || (q === 0) === fil)); } if (shown('water')) ctx.water(run); if (shown('gas')) ctx.gas(); if (shown('fire')) ctx.fire(fx); if (shown('leak')) ctx.leak(fx);
   },
 };
-// الكلام اللي بيتقري كامل في النظارة (read)، سطر لكل خطوة بنفس ترتيب plan: أبسط حل، ثم مشكلة وحل لكل حلقة، ثم النظام كامل. say هو الملخص القصير.
+// الكلام اللي بيتقري كامل في النظارة (read)، سطر لكل خطوة بنفس ترتيب plan: أبسط حل، ثم مشكلة وحل لكل حلقة، ثم النظام كامل. say هو الملخص القصير. الفصول بتبدأ من المشكلة رقم 1 و4 و8 و11 و14 و19. (سكتة ثانيتين) و(اسحبها) تعليمات للي بيسجل، مش بتتقري.
 const READ = [
-  'أنا معايا بنزين، وعايز العجلة دي تلف. أبسط حاجة ممكن أعملها: أحط شوية بنزين وهوا في علبة مقفولة، وأولّعهم. النار بتسخّن الهوا، فيكبر ويزق. وخلّيت حيطة واحدة بس في العلبة تتحرك، ودي اسمها البستم.',
-  'ولّعنا، والبستم اتزق فعلًا. بس بص على العجلة: واقفة مكانها. الزقة ماشية في خط مستقيم، والعجلة محتاجة حاجة تلفّها.',
-  'فكّر في بدال العجلة: رجلك بتزق لتحت، والبدال بيلف. عملنا نفس الفكرة. دراع اسمه البيل، ماسك في عمود معووج اسمه الكرنك. البستم يزق لتحت، والكرنك يلف.',
-  'شغّلناه، والعجلة لفّت. بس نص لفة ووقفت. النار زقت البستم لتحت، ومفيش حاجة ترجّعه لفوق عشان ياخد الزقة اللي بعدها.',
-  'الحل قرص حديد تقيل على آخر الكرنك، اسمه الحدافة. الحاجة التقيلة صعب تبدأ تلف، وصعب كمان تقف. فبياخد من الزقة، ويكمّل بيها باقي اللفة.',
-  'دلوقتي بيلف من غير ما يقف. بس مش ناعم: يسرع مع الزقة، ويهدى بعدها. وده طبيعي، لأن سلندر واحد بيزق مرة كل لفتين. العربية كلها هتترعش.',
-  'فبدل سلندر واحد، خلّيناهم أربعة، وكل واحد بيزق في دوره. بقى فيه زقة كل نص لفة: واحدة تخلص، التانية تبدأ. وشلت العجلة من قدامكم عشان نشوف جوه، وهترجع في الآخر.',
-  'اللفة بقت ناعمة. بس بعد شوية البستم سخن. والألومنيوم لما بيسخن بيكبر، فمسك في جدار السلندر وقفش. والموتور وقف.',
-  'فصغّرناه سبعة من مية من الملي. يعني قد شعراية. دلوقتي يسخن ويكبر براحته، ومش هيمسك في الجدار.',
-  'بطّل يقفش. بس الشعراية اللي سبناها دي بقت باب. ضغط الانفجار بيهرب منها لتحت، بدل ما يزق البستم.',
-  'فلبّسنا البستم حلقات معدن مفتوحة من ناحية، اسمها الشنابر. بتفرد على الجدار زي السوستة وتسد الطريق. ولما تسخن، الفتحة دي بتديها مكان تكبر فيه.',
-  'الضغط كله بقى بيزق البستم. بس العلبة مقفولة من كل ناحية. البنزين اتحرق، ودخانه محبوس جوه، ومفيش هوا جديد للمرة الجاية. الموتور اتخنق.',
-  'فشيلنا الغطا السادة، وحطينا مكانه وش السلندر. سقف فيه أبواب اسمها صبابات: باب يدخّل هوا جديد، وباب يخرّج المحروق. ولحد دلوقتي إحنا اللي بنفتحهم بإيدينا.',
-  'الموتور بدأ يتنفس. بس بص بين السقف والبلوك: النار بتسرّب. مهما سوّينا المعدن، بيفضل فيه فراغ صغير، والانفجار بيلاقيه.',
-  'فحطينا بينهم طبقة رفيعة اسمها الجوان. المسامير بتعصرها، فتملا الفراغ ده. نفس فكرة الجلدة اللي جوه حنفية المية.',
-  'القفل بقى تمام، فقلنا نزوّد السرعة. على تلات آلاف لفة في الدقيقة، كل باب لازم يفتح ويقفل خمسة وعشرين مرة في الثانية. إيدينا ما لحقتش.',
-  'فجبنا عمود عليه بروز شبه البيضة، اسمه الكامة. العمود يلف، والبيضة تيجي على الباب تزقه، فيفتح. من غير ما نلمسه.',
-  'فتح فعلًا. بس البيضة عدّت، والباب فضل مفتوح. الكامة بتعرف تزق، وما بتعرفش تشد. وباب مفتوح يعني مفيش ضغط.',
-  'فحطينا على كل باب سوستة. البيضة تزقه يفتح، وأول ما تعدّي، السوستة ترجّعه مكانه. واحدة بتفتح، والتانية بتقفل.',
-  'كده بيفتح ويقفل لوحده. بس الكامة ماشية على مزاجها. بص: البستم طالع يضغط الهوا، والباب لسه مفتوح، فالهوا بيهرب.',
-  'فربطنا الكرنك بالكامة بسير مسنن، عشان ما يزحلقش. وترس الكامة سنانه ضعف ترس الكرنك. فكل ما الكرنك يلف لفتين، الكامة تلف لفة واحدة، وكل باب يفتح في معاده.',
-  'المعاد اتظبط، والموتور بيسحب الهوا لوحده. بس ده هوا بس. البنزين لسه إحنا اللي بنحطه، ولو نسيناه مفيش حاجة هتولّع.',
-  'فركّبنا مواسير توزّع الهوا على الأربع سلندرات بالتساوي. وفي كل ماسورة رشاش بيرش البنزين رذاذ، فيتبخر ويدخل مخلوط بالهوا.',
-  'الخليط بقى يوصل جاهز. بس مين بيولّعه؟ إحنا. وعلى تلات آلاف لفة، الموتور محتاج مية شرارة في الثانية، كل واحدة في معادها. ما لحقناش، فوقف.',
-  'فحطينا لكل سلندر بوجيه، بيطلّع شرارة صغيرة وسط الخليط. والموزّع بيلف مع الكامة، ويبعت الكهربا لكل بوجيه في دوره.',
-  'ودي أول مرة يشتغل من غير ما نلمسه. بس العادم خارج من جنبه على طول: سخن، وسام، وصوته عالي. وإحنا واقفين قدامه.',
-  'فحطينا ماسورة لكل سلندر، وبعدها الأربعة بيتجمعوا في واحدة تاخد العادم بعيد. وكل واحد له ماسورته في الأول، عشان نفخة ده ما ترجعش على ده.',
-  'العادم بعد عننا. بس الكرنك بيلف حديد على حديد. بيحك، فبيسخن، والموتور بيبطأ. ولو سبناه كده، المعدن ممكن يلحم في بعضه.',
-  'فحطينا طلمبة زيت راكبة على الكرنك نفسه. بتزق الزيت بين المعدنين، فيعمل طبقة أرفع من الشعرة، والكرنك يبقى عايم عليها.',
-  'دلوقتي بيلف بسهولة. بس الزيت بيعمل شغله وينزل على الأرض. شوية كمان ويخلص، ونرجع للحديد على الحديد.',
-  'فحطينا تحت الموتور حوض اسمه الكارتير، بيلمّ الزيت كله. والحوض غويط من ناحية، وفي أغوط حتة مصفاة، الطلمبة بتسحب منها الزيت وتلفّه من تاني.',
-  'الزيت بقى يلف ويرجع. بس وهو راجع بياخد معاه رايش، حتت معدن صغيرة من الاحتكاك. وبيوديها لأكتر مكان حساس: الكرنك.',
-  'فخلّينا الزيت يعدي على فلتر الأول. الفلتر يمسك الرايش، والزيت يكمّل نضيف. وعشان كده بتغيّره مع الزيت: هو اللي شايل الوساخة.',
-  'الزيت بقى نضيف. بس أول ما بندوّر الموتور، الطلمبة لسه ما وصّلتهوش. في اللحظة دي الكرنك بيحك من غير زيت. وده بيحصل مع كل تشغيلة.',
-  'فلبّسنا أماكن الكرنك سبايك من معدن طري. لو حصل احتكاك، السبيكة هي اللي تتاكل. وتغيير السبيكة أرخص كتير من تغيير الكرنك.',
-  'الكرنك بقى في أمان. نطلع فوق: الكامات بتلف بسرعة وعليها زيت، والموتور مفتوح من فوق. فالزيت بيطرطش بره.',
-  'فقفلنا عليها بغطا خفيف. مش شايل حمل، ولا بيستحمل ضغط الانفجار. شغلته يحبس الزيت جوه. والطبّة اللي فوقه دي، منها بتزوّد الزيت.',
-  'ولا نقطة بتضيع. بس سيبه شغال شوية: كل انفجار بيسيب حرارة في المعدن، ومفيش حاجة بتشيلها. لو كمّلنا كده، وش السلندر نفسه هيتعوج.',
-  'فعملنا حوالين السلندرات ممرات، ومشّينا فيها مية. المية تاخد الحرارة وتطلع بيها للردياتير تبرد. والطلمبة اللي بتحركها، الكرنك بيلفها بسير.',
-  'كده مش هيسخن زيادة. بس الصبح ظهرت المشكلة العكسية: الموتور ساقع أصلًا، والمية بتبرّده كمان. فبيفضل ساقع وقت طويل، وبيحرق بنزين أكتر.',
-  'فحطينا باب صغير جواه شمع، اسمه الترموستات. الموتور ساقع؟ الباب مقفول، فيسخن بسرعة. وصل اتنين وتمانين درجة؟ الشمع يسيح ويكبر، ويزق الباب يفتح. من غير كهربا خالص.',
-  'الحرارة بقت مظبوطة. فاضل حاجة بتخلص وإحنا مش واخدين بالنا: البطارية. كل شرارة وكل رشة بنزين بتاخد منها، ومفيش حاجة بترجّع.',
-  'فركّبنا دينامو، ونفس السير بيلفّه مع طلمبة المية. الموتور يلف، فالدينامو يطلّع كهربا ترجع للبطارية. يعني الموتور بيشحن الحاجة اللي بتشغّله.',
-  'نرجع لأول سؤال: إزاي البنزين بيحرك العربية؟ البنزين اتحرق، فزق البستم. الكرنك حوّل الزقة للفة، والعجلة لفّت. وكل جزء تاني شفناه، موجود عشان يحل مشكلة. شيل أي واحد فيهم، والمشكلة ترجع.',
+  'ولّعنا بنزين في علبة، وعايزينها تحرّك عربية. العلبة مقفولة من كل ناحية، إلا حيطة واحدة سايبينها تتحرك، اسمها البستم. النار بتسخّن الهوا، فيكبر، ويزق الحيطة دي.',
+  'والبستم اتزق فعلًا! بس بص على العجلة: واقفة مكانها. الزقة ماشية في خط مستقيم، والعجلة عايزة تلف.',
+  'فكّر في بدال العجلة: رجلك بتزق لتحت، والبدال بيلف. عملنا زيه: دراع اسمه البيل، ماسك في عمود معووج اسمه الكرنك. بس خد بالك: النار بتزق لتحت وبس. مين هيطلّع البستم تاني؟',
+  'العجلة لفّت! نص لفة... ووقفت. البستم نزل لتحت، ومفيش حاجة رجّعته لفوق. (سكتة ثانيتين)',
+  'قرص حديد تقيل، اسمه الحدافة. الحاجة التقيلة صعب تبدأ تلف، وصعب كمان تقف. فبياخد شوية من الزقة، ويطلّع بيهم البستم. يعني الطلعة دي بالسلف.',
+  'بقى بيلف من غير ما يقف. بس بص على العجلة: تجري مع الزقة، وتهدى بعدها. زقة واحدة كل لفتين، والعربية كلها هتترعش.',
+  'خلّيناهم أربع سلندرات بالدور: واحد طالع، والتاني هو اللي بيزقه. كده الطلعة اتدفع تمنها. وفي أي لحظة، واحد بس من الأربعة اللي بيزق العربية كلها. شلت العجلة عشان نشوف جوه، وهترجع في الآخر. اللفة بقت ناعمة، بس لحد إمتى؟',
+  'الموتور ده وقف عشان البستم مظبوط زيادة عن اللزوم. كان بيلف ناعم جدًا. وبعدين البستم سخن، وكبر من الحرارة، ومسك في الجدار. والعربية لسه ما اتحركتش.',
+  'فصغّرناه سبعة من مية من الملي، يعني قد شعراية. غريبة، صح؟ لو البستم على مقاس السلندر بالظبط، الموتور يقفش. دلوقتي يسخن ويكبر براحته. بس خد بالك من الشعراية دي، هترجع لنا.',
+  'وأهي رجعت. بص حوالين البستم: ضغط الانفجار بيهرب من الشعراية، بدل ما يزق. صغّرنا البستم عشان ما يقفش، فالزقة ضعفت. (سكتة ثانيتين)',
+  'حلقات معدن مفتوحة من ناحية، اسمها الشنابر. بتفرد على الجدار زي السوستة وتسد الطريق. ولما تسخن، الفتحة دي بتديها مكان تكبر فيه. كده قفلنا على الضغط خالص. يمكن زيادة شوية.',
+  'حبسنا الضغط، فحبسنا الدخان معاه. البنزين اتحرق، والمحروق لسه جوه، ومفيش هوا جديد للولعة الجاية. الموتور اتخنق من كتر ما قفلناه.',
+  'شيلنا الغطا السادة، وحطينا سقف فيه أبواب: وش السلندر والصبابات. باب يدخّل هوا جديد، وباب يخرّج المحروق. بس مين بيفتحهم؟ لحد دلوقتي، إيدينا.',
+  'الموتور بيتنفس! بس بص بين السقف والبلوك: النار بتسرّب، والمسامير مربوطة. مهما سوّينا المعدن، بيفضل فيه فراغ، والانفجار بيلاقيه.',
+  'طبقة رفيعة اسمها الجوان. المسامير بتعصرها، فتملا الفراغ، زي الجلدة اللي جوه حنفية المية. كده مفيش حاجة بتهرب. وإيدينا لسه بتفتح الأبواب... هنلحق لحد إمتى؟',
+  'لسه بنفتح الأبواب بإيدينا. زوّد السرعة وشوف. على تلات آلاف لفة في الدقيقة، كل باب بيفتح ويقفل خمسة وعشرين مرة في الثانية. إيدينا ما لحقتش، والأبواب فضلت مقفولة.',
+  'جبنا عمود عليه بروز زي البيضة، اسمه الكامة. العمود يلف، والبيضة تيجي على الباب تزقه يفتح، من غير ما نلمسه. بس هي بتعرف تزق وبس. خليك فاكر دي.',
+  'فتح زي ما إحنا عايزين. البيضة عدّت... والباب فضل مفتوح. وباب مفتوح يعني الضغط كله بيخرج. (سكتة ثانيتين)',
+  'دي اللي قلت لك خليك فاكرها: البيضة بتزق، وما بتشدش. فحطينا على كل باب سوستة ترجّعه أول ما البيضة تعدّي. واحدة تفتح، والتانية تقفل.',
+  'بيفتح ويقفل لوحده. بس بص على المعاد: البستم طالع يضغط، والباب مفتوح في وشه، والهوا بيخرج. كل واحد فيهم شغال صح، ومع بعض غلط.',
+  'سير مسنن يربط الاتنين، وما بيزحلقش. ترس الكامة سنانه ضعف ترس الكرنك، فكل لفتين كرنك بلفة كامة واحدة، وكل باب يفتح في معاده. الأبواب بقت شغالة لوحدها. طب والبنزين؟',
+  'الموتور ده لو شلنا إيدينا عنه، يقف. بيسحب الهوا لوحده، بس ده هوا وبس. البنزين لسه إحنا اللي بنحطه. إمتى نقدر نشيل إيدينا خالص؟',
+  'مواسير توزّع الهوا على السلندرات بالتساوي، وفي كل ماسورة رشاش بيرش البنزين رذاذ، فيدخل مخلوط بالهوا. إيد اتشالت. فاضل التانية، اللي بتولّع.',
+  'موتور زي ده على تلات آلاف لفة، جواه مية ولعة في الثانية. مية! وكل واحدة في معادها. وإحنا لسه بنولّع بإيدينا. ما لحقناش، فوقف. (سكتة ثانيتين)',
+  'بوجيه لكل سلندر، بيطلّع شرارة وسط الخليط. والموزّع بيلف مع الكامة، ويبعت الكهربا لكل بوجيه في دوره. دلوقتي... نجرّب نشيل إيدينا؟',
+  'شلنا إيدينا، واشتغل! أول مرة يلف لوحده. بس إحنا واقفين قدامه، والعادم طالع في وشنا: سخن، وسام، وصوته عالي.',
+  'ماسورة لكل سلندر، عشان نفخة ده ما ترجعش على ده. وبعدها الأربعة يتجمعوا في واحدة تاخد العادم بعيد. بقى عندنا موتور شغال لوحده. هيعيش قد إيه؟',
+  'الموتور ده بياكل نفسه من جوه. الكرنك بيلف حديد على حديد، فبيحك، ويسخن، ويبطأ. ولو سبناه كده، المعدن ممكن يلحم في بعضه.',
+  'طلمبة بتزق زيت بين المعدنين، والكرنك يبقى عايم على طبقة أرفع من الشعرة. بس الطلمبة، الكرنك هو اللي بيلفها. يعني أول ثانية، الزيت لسه ما وصلش. سيب دي على جنب، هنرجع لها.',
+  'بيلف بسهولة. بس بص تحت: الزيت بيعمل شغله، وينزل على الأرض. شوية كمان ويخلص، ونرجع للحديد على الحديد.',
+  'حوض تحت الموتور اسمه الكارتير، بيلمّ الزيت كله. وفي أغوط حتة فيه مصفاة، الطلمبة بتسحب منها وتلفّه تاني. نفس الزيت، رايح جاي. وده اللي هيعمل المشكلة الجاية.',
+  'الزيت راجع، بس مش راجع لوحده. واخد معاه رايش: حتت معدن صغيرة من الاحتكاك. وموديها لأكتر مكان حساس، الكرنك.',
+  'فلتر في السكة: يمسك الرايش، والزيت يكمّل نضيف. وعشان كده بتغيّره مع الزيت، هو اللي شايل الوساخة كلها. فاضل الحاجة اللي سبناها على جنب.',
+  'فاكر أول ثانية؟ الموتور بيدور، والطلمبة لسه ما وصّلتش الزيت. في اللحظة دي الكرنك بيحك من غير زيت. ومش مرة، ده كل ما تدوّر العربية. (سكتة ثانيتين)',
+  'لبّسنا أماكن الكرنك سبايك من معدن أطرى منه. يعني جوه موتورك قطعة معمولة عشان تتاكل بدل الكرنك. تغييرها أرخص كتير من تغييره. كده تحت خلص. بص فوق.',
+  'الكامات بتلف بسرعة وعليها زيت، والموتور مفتوح من فوق. فكل لفة بتطرطش زيت بره.',
+  'غطا خفيف، شغلته يقفل وبس. مش شايل حمل، ولا بيستحمل انفجار. ومن الطبّة اللي فوقه بتزوّد الزيت. كده الزيت كله محبوس جوه. والحرارة كمان محبوسة جوه.',
+  'الموتور شغال تمام. سيبه شوية وهيتعوج. كل ولعة بتسيب حرارة في المعدن، ومفيش حاجة بتشيلها. لو كمّلنا كده، وش السلندر نفسه هو اللي هيتعوج.',
+  'ممرات حوالين السلندرات، ومية ماشية فيها تاخد الحرارة وتطلع بيها تبرد في الردياتير. والطلمبة، الكرنك بيلفها بسير. كل حاجة بقت مدفوعة من الموتور... إلا الشرارة. كهربتها جاية منين؟',
+  'سؤال الكهربا جاي. بس الأول: الصبح الموتور ساقع، والمية بتبرّده كمان! حلّينا السخونة، فبقى يفضل ساقع وقت طويل، ويحرق بنزين أكتر. (سكتة ثانيتين)',
+  'باب صغير اسمه الترموستات، جواه حتة شمع. الموتور ساقع؟ مقفول. وصل اتنين وتمانين درجة؟ الشمع يسيح ويكبر، ويزق الباب يفتح. يعني في موتورك باب بيفتح بحتة شمع، من غير كهربا. طب والكهربا؟',
+  'كهربة الشرارة من البطارية. وكل شرارة وكل رشة بنزين بتاخد منها، ومفيش حاجة بترجّع. شوية وتفضى، والموتور يقف.',
+  'دينامو، على نفس السير. الموتور يلف، فالدينامو يطلّع كهربا، ترجع للبطارية، تعمل شرارة، فالموتور يلف. يعني الموتور بيشحن الحاجة اللي بتشغّله. كده... ينفع يحرّك عربية؟',
+  'العلبة بقت موتور: دخلها بنزين، وطلّعت لفة، والعجلة لفّت. ومفيش جزء اتحط زيادة. شيل أي واحد، ومشكلته ترجع. مش مصدّق؟ هشيل الحدافة... (اسحبها) العجلة وقفت. تحب أشيل إيه كمان؟',
 ];
-model.steps = plan(model.apart).map((s, i) => ({ ...s, read: READ[i] }));
+model.steps = plan(model.apart).map((s, i) => ({ ...s, read: READ[i] })); model.steps.at(-1).whole = model.steps.at(-1).hide;
 export default model;
