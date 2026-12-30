@@ -90,7 +90,7 @@
     {
       "id": "context-window",
       "title": "ليه الـ AI بينسى كلامك؟",
-      "version": 1,
+      "version": 2,
       "category": "ذكاء اصطناعي",
       "tags": [
         "context window",
@@ -117,7 +117,9 @@
         "AI",
         "كريم",
         "سياق",
-        "مشكلة وحل"
+        "مشكلة وحل",
+        "key value",
+        "query"
       ],
       "sources": [
         {
@@ -151,6 +153,11 @@
           "used": "الفرق بين طبقة واحدة وطبقتين"
         },
         {
+          "title": "How caching works، Hugging Face",
+          "url": "https://huggingface.co/docs/transformers/main/en/cache_explanation",
+          "used": "Query وKey وValue، وليه ملاحظة الكلمة القديمة مابتتغيرش، وإن كل طبقة ليها cache"
+        },
+        {
           "title": "GQA",
           "url": "https://arxiv.org/abs/2305.13245",
           "used": "مشاركة الملاحظات بين الـ Heads، وجودة قريبة من الأصل"
@@ -172,7 +179,7 @@
         }
       ],
       "timeline": false,
-      "strip": 1
+      "strip": 2
     },
     {
       "id": "company-ai",

@@ -23,6 +23,12 @@ const DICT = [TX, 18.5, 1], STATE = [-11, 8, 3], HIST = [23.5, 4, 2], SHELF = [2
 const SCORE = [[0, 75.8], [9, 53.8], [19, 63.2]], CLOSED = 56.1, docX = i => 14.6 - i * 1.55, SU = 0.25;
 const WIN = { x0: -15.9, x1: 16.9, y0: -2.6, y1: 25.2, z0: -5.2, z1: 9.4 };
 
+/* ---------- الملاحظات من قريب: طبقة واحدة، وكل كلمة ليها Key وValue ---------- */
+//   Key وValue وQuery، وإن الكلمة القديمة ملاحظتها ثابتة، وإن كل طبقة ليها cache: huggingface.co/docs/transformers/main/en/cache_explanation
+//   المكتوب على الكروت (مكان، شخص) مثال. في الموديل أرقام، والسؤال بياخد نسبة من كل المحتويات.
+const NW = [['كريم', 'شخص', 'كريم'], ['ساكن', 'فعل', 'السكن'], ['في', 'حرف', 'جوه'], ['أسوان', 'مكان', 'أسوان'], ['ساكن', 'فعل', 'السكن'], ['فين؟', 'سؤال', 'مكان؟'], ['أسوان', 'مكان', 'أسوان'], ['يا', 'نداء', 'احترام'], ['فندم', '', '']];
+const nx = i => 16.6 - i * 4.2, KY = 5.1, VY = 7.9, NK = 3.9, ASK = [nx(3), 11.9, RZ + 1.5], HIT = 3;
+
 /* ---------- الجمل: كل كارت [نص، لون] ---------- */
 const c = s => s.split(' ').map(t => [t, 'cream']), r = s => s.split(' ').map(t => [t, 'red']), g = s => s.split(' ').map(t => [t, 'green']);
 const LONG = 'أنا كريم عايز أرتب رحلة لأسوان في الشتا اسمي إيه؟', MONA = 'منى مامتها هدى وهدى دكتورة مامة منى شغلها إيه؟';
@@ -32,16 +38,16 @@ const ROWS = {
   me: c('أنا كريم'), ask: [...c('اسمي إيه؟'), ...r('مش عارف')], all: [...c('أنا كريم أهلًا يا كريم اسمي إيه؟'), ...g('كريم')],
   long: [...c(LONG), ...r('مش فاكر')], longOk: [...c(LONG), ...g('كريم')],
   dogA: c('الكلب عض الراجل'), dogB: c('الراجل عض الكلب'), son: c('كريم بارك لأحمد عشان ابنه نجح'),
-  mona: [...c(MONA), ...r('هدى؟')], monaOk: [...c(MONA), ...g('دكتورة')], gen: [...c(MONA), ...g('هدى دكتورة')],
+  mona: [...c(MONA), ...r('هدى؟')], monaOk: [...c(MONA), ...g('دكتورة')],
 };
 const NUMS = { hi: ['412', '87', '19', '150', '66'], bits: ['52', '7', '640', '218', '91'] };
 const WORDS = [['إزيك', '412'], ['عامل', '87'], ['إيه؟', '19'], ['اسمي', '305']], BITS = [['اسم', '52'], ['ي', '7'], ['كر', '640'], ['يم', '218'], ['ووو', '91']];
-const TAGS = { red: ['مالوش رقم', 'نفس الحاجة عنده', 'كريم؟ ولا أحمد؟', 'وقف هنا', 'الذاكرة اتملت', 'مش عارف', 'رد غلط', 'بيبني من الأول'], green: ['خطوة 2: دكتورة', 'الكلب اللي عض', 'الراجل اللي عض', 'ابن مين؟', 'كريم', 'التسليم يوم 5', 'قد الموديل'], orange: ['مين بارك؟', 'خطوة 1: هدى', 'التسليم: يوم 5', 'عمود واحد جديد'], cream: ['كل خانة = 8 آلاف Token', 'أنا كريم', 'اسمي إيه؟', 'التسليم إمتى؟', 'رسالة 1', 'رسالة 2', 'رسالة 3', 'رسالة 4'], ice: ['مكان فاضي'] };
+const TAGS = { red: ['اتمسحت', 'لأ', 'مالوش رقم', 'نفس الحاجة عنده', 'كريم؟ ولا أحمد؟', 'وقف هنا', 'الذاكرة اتملت', 'مش عارف', 'رد غلط', 'بيبني من الأول'], green: ['نفس الكروت بالظبط', 'أيوه، مكان', 'خطوة 2: دكتورة', 'الكلب اللي عض', 'الراجل اللي عض', 'ابن مين؟', 'كريم', 'التسليم يوم 5', 'قد الموديل'], orange: ['8 آلاف Token', 'مين بارك؟', 'خطوة 1: هدى', 'التسليم: يوم 5', 'عمود واحد جديد'], cream: ['بتبص وراها بس', 'كل لوح = كشكول نظرة', 'أنا كريم', 'اسمي إيه؟', 'التسليم إمتى؟', 'رسالة 1', 'رسالة 2', 'رسالة 3', 'رسالة 4'], ice: ['مكان فاضي'] };
 
 let S = null;
 
 /* ---------- الرسم المشترك ---------- */
-function begin() { for (const m of Object.values(S.cards)) m.visible = false; S.dots.length = S.segs.length = S.dial.length = S.wall.length = S.work.length = 0; S.busy = 0; S.level = -1; S.note = ''; S.gb = 0; S.hot = -1; S.pick = -1; S.fold = 0; S.pull = 0; }
+function begin() { for (const m of Object.values(S.cards)) m.visible = false; S.dots.length = S.segs.length = S.dial.length = S.wall.length = 0; S.leg = ''; S.busy = 0; S.level = -1; S.note = ''; S.gb = 0; S.hot = -1; S.pick = -1; S.fold = 0; S.pull = 0; }
 function put(key, p, k = 1) { const m = S.cards[key]; if (!m) throw new Error('no card ' + key); if (k <= 0.01) return; m.visible = true; const o = S.P[m.userData.part].c; m.position.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]); m.scale.setScalar(k); }
 const tag = (text, p, k = 1) => put('t:' + text, p, k), dot = (p, color = ORANGE, q = 0.3) => S.dots.push([p, color, q]);
 const pop = (u, t) => sm(u, t, 0.25) * (u < t + 0.5 ? 1 + 0.12 * Math.sin(Math.min(1, (u - t) / 0.5) * Math.PI) : 1);
@@ -63,7 +69,7 @@ function row(name, u, o = {}) {
   });
 }
 // الملاحظات: أعمدة. layers = خانة لكل طبقة، heads = لوح لكل Head
-function cells(list, cols, color, o = {}) { for (const [x, w, k = 1, y = 0, z = 0, col] of cols) for (let l = 0; l < LAYERS; l++) { const f = o.fill ? o.fill(l) : 1; if (k * f > 0.01) list.push([x, layerY(l) + y, z, w * 0.9, PITCH * 0.66, (o.d || 2) * k * f, col || color, (o.lum ? o.lum(l) : 0.55) * (l % 2 ? 1 : 0.72)]); } }
+function cells(list, cols, color, o = {}) { for (const [x, w, k = 1, y = 0, z = 0, col] of cols) for (let l = 0; l < LAYERS; l++) { const f = o.fill ? o.fill(l) : 1; if (k * f > 0.01) list.push([x, layerY(l) + y, z, w * 0.9, PITCH * 0.66, (o.d || 2) * k * f, col || (o.hot === l ? ORANGE : color), (o.lum ? o.lum(l) : 0.55) * (l % 2 ? 1 : 0.72)]); } }
 function sheets(cols, keep, open) { // open 1: كل Head لوحده، 0: كل 4 مع بعض
   for (const [x, k, z = 0, col] of cols) for (let h = 0; h < 32; h++) { const lead = h % 4 === 0, q = lead ? 1 : open; if (q * k < 0.02) continue; const zi = mix((Math.floor(h / 4) - 3.5) * 0.25, (h - 15.5) * 0.25, open) + z; S.wall.push([x, Y0 + H * k / 2, zi, CW * 0.9, H * k, 0.17 * q, col || (Math.floor(h / 4) % 2 ? ICE : CREAM), lead ? 0.5 : 0.36]); }
 }
@@ -91,7 +97,7 @@ const FX = {
     row('longOk', u, { t: i => i < 10 ? i * 0.08 : 3.4, skip: [1] }); const nm = look(ctx, 'name'), me = slot('longOk', 9), W = [0.06, 0.3, 0.05, 0.05, 0.06, 0.07, 0.04, 0.05, 0.18];
     W.forEach((w, i) => { const to = i === 1 ? [nm[0], nm[1] + 1.1, nm[2]] : slot('longOk', i), hot = i === 1, at = thread(me, to, 3 + (9 - i) * 0.85, w, hot ? ORANGE : ICE, sm(u, 1 + (8 - i) * 0.12, 0.8)); if (hot && u > 3) pulse(at, u, CREAM, 0.42); });
   },
-  same(u) { const B = [-9, 0, RZ]; for (const [n, y] of [['dogA', 9], ['dogB', 0]]) { row(n, u, { y, t: i => i * 0.12 }); S.rows[n].forEach((q, i) => { const w = { الكلب: 0.3, عض: 0.14, الراجل: 0.21 }[q.text]; thread(slot(n, i, y), [B[0], y, RZ], 2.4, w, ICE, sm(u, 0.5, 0.6)); }); dot([B[0], y, RZ], RED, 0.9 * sm(u, 0.9, 0.3)); } S.segs.push([[B[0], 1, RZ], [B[0], 8, RZ], 0.12 * sm(u, 1, 0.3), RED]); tag('نفس الحاجة عنده', [B[0] - 0.5, 4.5, RZ + 1.5], pop(u, 1.1)); },
+  twin(u) { const B = [-9, 0, RZ]; for (const [n, y] of [['dogA', 9], ['dogB', 0]]) { row(n, u, { y, t: i => i * 0.12 }); S.rows[n].forEach((q, i) => { const w = { الكلب: 0.3, عض: 0.14, الراجل: 0.21 }[q.text]; thread(slot(n, i, y), [B[0], y, RZ], 2.4, w, ICE, sm(u, 0.5, 0.6)); }); dot([B[0], y, RZ], RED, 0.9 * sm(u, 0.9, 0.3)); } S.segs.push([[B[0], 1, RZ], [B[0], 8, RZ], 0.12 * sm(u, 1, 0.3), RED]); tag('نفس الحاجة عنده', [B[0] - 0.5, 4.5, RZ + 1.5], pop(u, 1.1)); },
   order(u) { const B = [-9, 0, RZ]; for (const [n, y, t] of [['dogA', 9, 'الكلب اللي عض'], ['dogB', 0, 'الراجل اللي عض']]) { row(n, u, { y, t: i => i * 0.3 }); S.rows[n].forEach((q, i) => { const at = thread(slot(n, i, y), [B[0], y, RZ], 2.4, [0.32, 0.14, 0.14][i], [ORANGE, ICE, ICE][i], sm(u, 1.6, 0.8)); if (!i && u > 2.4) pulse(at, u, CREAM); }); tag(t, [B[0] - 6, y, RZ + 0.5], pop(u, 2.6)); } },
   mixed(u) { row('son', u, { t: i => i * 0.08 }); const me = slot('son', 4); [[0, 0.24], [1, 0.12], [2, 0.24]].forEach(([i, w]) => thread(me, slot('son', i), 4 + (4 - i) * 1.3, w, RED, sm(u, 0.6, 0.6))); tag('كريم؟ ولا أحمد؟', [me[0], 4.6, RZ + 1], pop(u, 1.2)); },
   heads(u) {
@@ -104,20 +110,43 @@ const FX = {
     if (S.level > 8) { const k = sm(S.level, 8, 5), at = thread(up(me, y1), up(q(2), y1), 2, 0.26, ORANGE, k); S.segs.push([q(2), up(q(2), y1), 0.08, ORANGE]); tag('خطوة 1: هدى', [at(0.5)[0], y1 + 3.4, RZ + 0.5], sm(k, 0.7, 0.3)); if (k === 1) pulse(at, u, CREAM); }
     if (S.level > 22) { const k = sm(S.level, 22, 5), at = thread(up(me, y2), up(q(4), y2), 2, 0.26, GREEN, k); S.segs.push([q(4), up(q(4), y2), 0.08, GREEN]); tag('خطوة 2: دكتورة', [at(0.5)[0], y2 + 3.4, RZ + 0.5], sm(k, 0.7, 0.3)); if (k === 1) pulse(at, u, CREAM); }
   },
-  redo(u) { const j = Math.min(1, Math.floor(u / 1.2)), v = u - j * 1.2, n = 9 + j, on = v > 0.1 && v < 1.08; row('gen', 9, { t: i => i < n ? 0 : 99 }); S.busy = 1; S.level = v / 0.95 * 33; cells(S.work, S.rows.gen.slice(0, n).map(q => [q.x, q.w * q.k]), RED, { fill: l => on && l < v / 0.45 * 32 ? 1 : 0, lum: () => 0.75 }); S.note = `الكلمة دي: ${n * 32} خانة`; },
-  cache(u) {
-    const n = u < 3.4 ? 9 : u < 5.4 ? 10 : 11, v = u < 3.4 ? u : u < 5.4 ? u - 3.4 : u - 5.4, base = sm(u, 0.4, 0.1); row('gen', 9, { t: i => i < (u < 3 ? 9 : u < 5 ? 10 : 11) ? 0 : 99 }); S.busy = u < 2.2 || v < 1 ? 1 : 0;
-    S.rows.gen.slice(0, n).forEach((q, i) => { const fresh = i === n - 1 && i > 8, f = i < 9 ? (u - 0.4) / 2 : i === 9 ? (u - 3.4) / 1.2 : (u - 5.4) / 1.2; if (base) cells(S.wall, [[q.x, q.w * q.k]], fresh ? ORANGE : ICE, { fill: l => l < f * 32 ? 1 : 0, lum: () => fresh ? 0.9 : 0.5 }); }); S.level = v < 2 ? v / (n > 9 ? 1.2 : 2) * 33 : -1; S.note = n === 9 ? 'أول قراية: 288 خانة' : 'الكلمة دي: 32 خانة بس';
+  write(u) { words(u, 6, 99, i => i * 0.12); for (let i = 0; i < 6; i++) { const t = 1 + i * 0.85; note(i, sm(u, t, 0.45), sm(u, t + 0.35, 0.45)); if (u > t - 0.1 && u < t + 0.7) { S.busy = 1; dot([nx(i), 1.2 + (u - t + 0.1) * 5, RZ + 0.4], ORANGE, 0.35); } } },
+  query(u, ctx) {
+    const f = i => [nx(i) - ASK[0], 0, 0], T = [[0, [nx(5) - ASK[0], -9.5, 0]], [0.9, f(5)], [1.5, f(4)], [2.1, f(2)], [2.7, f(1)], [3.3, f(0)], [4.3, [0, 0, 0]]]; let o = [0, 0, 0]; for (let i = 0; i < T.length - 1; i++) if (u < T[i + 1][0]) { o = mix3(T[i][1], T[i + 1][1], sm(u, T[i][0], T[i + 1][0] - T[i][0])); break; }
+    const part = ctx.parts.ask; if (part.moved || part.held) o = [0, 0, 0]; S.P.ask.o.children.forEach(m => m.position.set(...o)); const w = look(ctx, 'ask'), p = w.map((v, i) => v + o[i]);
+    let at = -1; for (let i = 0; i < 6; i++) if (Math.abs(p[0] - nx(i)) < 2.1 && p[1] > 2.5 && p[1] < 15 && Math.abs(p[2] - RZ) < 7) at = i; const on = at === HIT && (u > 3.9 || part.moved); S.hit += ((on ? 1 : 0) - S.hit) * (1 - Math.exp(-ctx.dt * 3)); words(9, 6);
+    for (let i = 0; i < 6; i++) note(i, 1, 1, i === at && u > 0.9 && i < 5 ? (i === HIT ? 'green' : 'red') : 'ice', on && i === HIT ? 'green' : 'cream'); if (at >= 0 && at < 5 && u > 0.9) { thread([p[0], p[1] - 1.1, p[2]], [nx(at), VY + 1, RZ], 0.3, at === HIT ? 0.22 : 0.07, at === HIT ? GREEN : RED, 1, 0, 6); tag(at === HIT ? 'أيوه، مكان' : 'لأ', [nx(at), 14.9, RZ + 1.5], 0.95); }
+    if (S.hit > 0.03) { const k = sm(S.hit, 0.05, 0.85); if (k < 0.97) dot(mix3([nx(HIT), VY, RZ + 1], [nx(6), 0, RZ], k).map((v, i) => i === 1 ? v + Math.sin(k * Math.PI) * 3 : v), GREEN, 0.6); put('q:6:green', [nx(6), 0, RZ], sm(S.hit, 0.8, 0.15)); }
   },
-  thick(u) { const n = sm(u, 0.1, 1.6) * COLS; blocks(COLS, { k: i => sm(n, i, 1) }); sheets(full().map(i => [colX(i), sm(n, i, 1)]), 1, 1); S.gb = n * GB_COL * 4; tag('كل خانة = 8 آلاف Token', [0, -2.8, RZ], sm(u, 0.1, 0.3) * 0.9); },
-  share(u) { const o = 1 - sm(u, 1.4, 2); blocks(COLS); sheets(full().map(i => [colX(i), 1]), 1, o); S.gb = 15.62 * (1 + 3 * o); tag('كل خانة = 8 آلاف Token', [0, -2.8, RZ], 0.9); },
+  erase(u) {
+    const j = u < 0.9 ? 0 : u < 3 ? 1 : 2, v = u - [0, 0.9, 3][j], n = 6 + j; words(9, n, 6); put(`q:${n}:green`, [nx(n), 0, RZ], j ? sm(v, 1.3, 0.25) : 1);
+    if (!j) { const f = sm(v, 0.35, 0.5); for (let i = 0; i < 6; i++) note(i, 1 - f, 1 - f, 'ice', 'cream', f * 5); } else { const f = j === 1 ? sm(v, 1.65, 0.4) : 0; for (let i = 0; i < n; i++) { const k = sm(v, 0.05 + i * 0.1, 0.2); note(i, k * (1 - f), k * (1 - f), 'red', 'red', f * 5); } S.busy = v < 1.2 ? 1 : 0; }
+    if ((!j && v > 0.5) || (j === 1 && v > 1.75)) tag('اتمسحت', [nx(3), 11.6, RZ + 1.5], 1); S.note = ['اتكتب: 6', 'اتكتب: 6 + 7 = 13', 'اتكتب: 6 + 7 + 8 = 21'][j];
+  },
+  same(u) {
+    words(9, 7, 6); const f = sm(u, 0.5, 1); for (let i = 0; i < 6; i++) { note(i, 1, 1); if (f < 1) note(i, 1, 1, 'red', 'red', (1 - f) * 9 + 0.01, 1); else if (u < 2.6) note(i, 1, 1, 'green', 'green', 0, 0.3); } if (u > 1.5) tag('نفس الكروت بالظبط', [nx(2.5), 11.6, RZ + 1.5], pop(u, 1.5) * (u < 3.2 ? 1 : 1 - sm(u, 3.2, 0.3)));
+    if (u > 3.4) { const i = 1 + Math.floor((u - 3.4) / 1.1) % 5, k = sm((u - 3.4) % 1.1, 0, 0.45); for (let q = 0; q < i; q++) { const at = thread([nx(i), 1.2, RZ + 0.3], [nx(q), 1.2, RZ + 0.3], 1.4 + (i - q) * 0.25, 0.1, ORANGE, k, 0.9); if (k === 1) dot(at(1), ORANGE, 0.3); } put(`q:${i}:orange`, [nx(i), 0, RZ + 0.1]); tag('بتبص وراها بس', [nx(2.5), 11.6, RZ + 1.5], sm(u, 3.5, 0.3)); }
+  },
+  keep(u) { const j = u < 3 ? 0 : u < 5.2 ? 1 : 2, n = 6 + j, v = u - [0, 3, 5.2][j]; words(9, n, 6); for (let i = 0; i < n; i++) { const fresh = i > 5, k = i < 6 ? sm(u, 0.2 + i * 0.25, 0.3) : i === n - 1 ? sm(v, 0.2, 0.5) : 1; note(i, k, k, fresh && i === n - 1 ? 'orange' : 'ice', fresh && i === n - 1 ? 'orange' : 'cream'); } put(`q:${n}:green`, [nx(n), 0, RZ], sm(v, j ? 1.1 : 2.2, 0.3)); S.busy = v < (j ? 0.8 : 1.8) ? 1 : 0; S.note = ['اتكتب: 6', 'اتكتب: 6 + 1 = 7', 'اتكتب: 6 + 1 + 1 = 8'][j]; },
+  stack(u) {
+    const f = sm(u, 0.5, 1.3), r = sm(u, 1.9, 2.2) * 32, y = layerY(MYL); words(9, 8, 6); if (f < 1) for (let i = 0; i < 8; i++) { const e = 1 - f; put(`k:${i}:ice`, [nx(i), mix(KY, y, f), mix(RZ, 0, f)], Math.max(0.12, e)); put(`v:${i}:cream`, [nx(i), mix(VY, y, f), mix(RZ, 0, f)], Math.max(0.12, e)); }
+    const hc = u > 5 ? Math.floor((u - 5) / 0.45) : -1, col = hc >= 0 && hc < 8 ? 3 : -1, line = hc >= 8 ? MYL : -1; if (f > 0.75) for (let i = 0; i < 8; i++) cells(S.wall, [[nx(i), 4.1, 1, 0, 0, i === col ? ORANGE : 0]], ICE, { fill: l => (Math.abs(l - MYL) <= r ? 1 : 0) * sm(f, 0.75, 0.25), lum: l => i === col || l === line ? 1 : 0.5, hot: line }); if (col >= 0) put('q:3:orange', [nx(3), 0, RZ + 0.1]); if (r > 20) S.leg = 'col1 row';
+  },
+  scale(u) {
+    const f = sm(u, 0.9, 1.3), n = 14; for (let i = 0; i < 8; i++) if (f < 1) put(`q:${i}:cream`, [mix(nx(i), colX(0), f), 0, RZ], 1 - 0.85 * f); for (let i = 0; i < n; i++) { const x = i < 8 ? nx(i) : mix(-30, nx(i), 0.6); if (f < 1 || !i) cells(S.wall, [[mix(x, colX(0), f), mix(4.1, CW, f), i < 8 ? 1 : sm(u, 0.5, 0.3)]], f === 1 ? ORANGE : ICE, { lum: () => 0.55 + 0.35 * (f === 1) }); }
+    const m = 1 + Math.floor(Math.max(0, u - 3.6) / 0.35), c = Math.min(8, m); if (f === 1) { blocks(c); tag('8 آلاف Token', [colX(0) - 2, 2.9, RZ + 1.5], pop(u, 2.2)); for (let i = 1; i < c; i++) cells(S.wall, [[colX(i), CW]], ICE, { lum: () => 0.5 }); } S.leg = f < 0.5 ? 'col1 row' : 'col8 row';
+  },
+  thick(u) { S.leg = 'col8'; tag('كل لوح = كشكول نظرة', [3, 2.6, 7], sm(u, 1.2, 0.3) * 0.95); const n = sm(u, 0.1, 1.6) * COLS; blocks(COLS, { k: i => sm(n, i, 1) }); sheets(full().map(i => [colX(i), sm(n, i, 1)]), 1, 1); S.gb = n * GB_COL * 4; },
+  share(u) { S.leg = 'col8'; tag('كل لوح = كشكول نظرة', [3, 2.6, 7], 0.95); const o = 1 - sm(u, 1.4, 2); blocks(COLS); sheets(full().map(i => [colX(i), 1]), 1, o); S.gb = 15.62 * (1 + 3 * o); },
   grow(u) {
+    if (u < 3) S.leg = 'col8';
     const n = mix(2, 16, sm(u, 0.2, 1.4)), f = sm(u, 3, 1.8), back = f; blocks(COLS, { k: i => sm(n, i, 1) }); S.gb = n * GB_COL;
     sheets(full().map(i => { const at = [TX + TW + 1 - 3 + (3 - i % 4) * CW, (1.5 - Math.floor(i / 4)) * 2]; return [mix(colX(i), at[0], back), sm(n, i, 1), mix(0, at[1], back) + Math.sin(f * Math.PI) * 5]; }), 1, 0); if (u > 1.7 && f < 0.5) tag('الذاكرة اتملت', [2, 14, RZ], pop(u, 1.7) * 1.3); if (f === 1) tag('قد الموديل', [TX + 9 , Y0 + H / 2, 6.5], pop(u, 4.8));
   },
-  frame(u) { slide(u, 1.5, COLS + 1); S.gb = 15.62; },
-  gone(u) { const s = slide(u, 1.4, COLS + 1, 1), x = colX(0) + s * CW, f = sm(u, 1.1, 0.5); tag('أنا كريم', [x + 2.4 * f, 2.4 - 7 * f, RZ + 1.5], 0.85 * (1 - 0.35 * f)); tag('اسمي إيه؟', [colX(14) + 0.6, 2.4, RZ + 1.5], sm(u, 0.7, 0.3) * 0.85); says('مش عارف', u, 1.6); },
+  frame(u) { S.leg = 'col8'; slide(u, 1.5, COLS + 1); S.gb = 15.62; },
+  gone(u) { S.leg = 'col8'; const s = slide(u, 1.4, COLS + 1, 1), x = colX(0) + s * CW, f = sm(u, 1.1, 0.5); tag('أنا كريم', [x + 2.4 * f, 2.4 - 7 * f, RZ + 1.5], 0.85 * (1 - 0.35 * f)); tag('اسمي إيه؟', [colX(14) + 0.6, 2.4, RZ + 1.5], sm(u, 0.7, 0.3) * 0.85); says('مش عارف', u, 1.6); },
   digest(u) {
+    S.leg = 'col8';
     const k = sm(u, 1, 1.6), w = i => i < 4 ? mix(colX(i), colX(0) - 0.9, k) : colX(i) + 2 * CW * sm(u, 2.8, 0.8); blocks(COLS, { x: w, k: i => i < 4 ? 1 - k : 1 }); sheets(full().map(i => [w(i), i < 4 ? (i < 2 ? 1 - 0 * k : 1 - k) : 1, 0, i < 2 && k > 0.5 ? ORANGE : 0]), 1, 0);
     if (k < 1) tag('أنا كريم', [mix(colX(0), colX(0) - 1, k), 2.4, RZ + 1.5], 0.85 * (1 - k)); S.pull = k; if (u > 3.8) { const e = sm(u, 3.8, 0.4); tag('اسمي إيه؟', [colX(14) + 1.5, 2.4, RZ + 1.5], e * 0.85); } says('كريم', u, 5.2); S.gb = GB_COL * (16 - 2 * k);
   },
@@ -126,23 +155,28 @@ const FX = {
     if (at === 9) says('رد غلط', u, 1.5); thread([TX + 4, 8, 4], [p[0], p[1] + 1.2, p[2]], 2, at === 9 ? 0.05 : 0.2, at === 9 ? RED : ORANGE, sm(u, 0.9, 0.6));
   },
   fetch(u) {
+    S.leg = 'col8';
     S.pull = 1; const k = sm(u, 2.2, 1.4), K = 5, w = i => i < 2 ? colX(i) : colX(i); S.pick = u > 1.2 ? 9 : -1; tag('التسليم إمتى؟', [colX(3), 2.4, RZ + 1.5], sm(u, 0.4, 0.3) * 0.8); blocks(K, { k: i => i < 2 ? 0 : i === 2 || i === 3 ? 1 : k }); sheets([0, 1, 2, 3, 4].map(i => [w(i), i < 4 ? 1 : k, 0, i < 2 ? ORANGE : i === 4 ? GREEN : 0]), 1, 0);
     if (u > 1.2 && u < 2.3) thread([colX(3), 3.6, RZ + 1], S.file(9), 6, 0.12, ORANGE, sm(u, 1.2, 0.8)); if (u > 2) tag('التسليم: يوم 5', mix3(S.file(9), [colX(4), 11, 3], k), 0.9); says('التسليم يوم 5', u, 5); if (u > 4) tag('مكان فاضي', [-8, 12, 0], sm(u, 4, 0.4)); S.gb = GB_COL * (4 + k);
   },
-  rebuild(u) { S.pull = 1; const j = u < 0.4 ? 0 : 1, fall = u < 0.8 ? 1 - sm(u, 0.4, 0.4) : sm(u, 0.9, 1.4), red = u > 0.8, n = j ? 7 : 6; blocks(n, { k: i => i < 2 ? 0 : 1 }); cells(S.wall, full(n).map(i => [colX(i), CW]), red ? RED : ICE, { fill: l => l < fall * 32 ? 1 : 0, lum: () => red ? 0.8 : 0.5 }); S.busy = red ? 1 : 0; S.level = red ? fall * 32 : -1; tag(j ? 'رسالة 2' : 'رسالة 1', [colX(n - 1) - 0.5, 2.5, RZ + 1.5], 0.85); if (red) tag('بيبني من الأول', [-5, 14, 3], pop(u, 1.1) * 1.15); S.note = red ? `اتحسب تاني: ${n} أعمدة` : 'رسالة 1'; },
-  stay(u) { S.pull = 1; const j = Math.min(3, Math.floor(u / 2.4)), v = u - j * 2.4, n = 6 + j; blocks(n, { k: i => i < 2 ? 0 : 1 }); cells(S.wall, full(n - (j ? 1 : 0)).map(i => [colX(i), CW]), ICE, { lum: () => 0.45 }); S.keepN = n - (j ? 1 : 0); if (j) { const f = sm(v, 0.5, 1.2); cells(S.wall, [[colX(n - 1), CW]], ORANGE, { fill: l => l < f * 32 ? 1 : 0, lum: () => 0.9 }); S.level = f < 1 ? f * 32 : -1; S.busy = f < 1 ? 1 : 0; } tag('رسالة ' + (j + 1), [colX(n - 1) - 0.5, 2.5, RZ + 1.5], 0.85); S.note = j ? 'اتحسب: عمود واحد جديد' : 'رسالة 1'; },
+  rebuild(u) { S.leg = 'col8 row'; S.pull = 1; const j = u < 0.4 ? 0 : 1, fall = u < 0.8 ? 1 - sm(u, 0.4, 0.4) : sm(u, 0.9, 1.4), red = u > 0.8, n = j ? 7 : 6; blocks(n, { k: i => i < 2 ? 0 : 1 }); cells(S.wall, full(n).map(i => [colX(i), CW]), red ? RED : ICE, { fill: l => l < fall * 32 ? 1 : 0, lum: () => red ? 0.8 : 0.5 }); S.busy = red ? 1 : 0; S.level = red ? fall * 32 : -1; tag(j ? 'رسالة 2' : 'رسالة 1', [colX(n - 1) - 0.5, 2.5, RZ + 1.5], 0.85); if (red) tag('بيبني من الأول', [-5, 14, 3], pop(u, 1.1) * 1.15); S.note = red ? `اتحسب تاني: ${n} أعمدة` : 'رسالة 1'; },
+  stay(u) { S.leg = 'col8 row'; S.pull = 1; const j = Math.min(3, Math.floor(u / 2.4)), v = u - j * 2.4, n = 6 + j; blocks(n, { k: i => i < 2 ? 0 : 1 }); cells(S.wall, full(n - (j ? 1 : 0)).map(i => [colX(i), CW]), ICE, { lum: () => 0.45 }); S.keepN = n - (j ? 1 : 0); if (j) { const f = sm(v, 0.5, 1.2); cells(S.wall, [[colX(n - 1), CW]], ORANGE, { fill: l => l < f * 32 ? 1 : 0, lum: () => 0.9 }); S.level = f < 1 ? f * 32 : -1; S.busy = f < 1 ? 1 : 0; } tag('رسالة ' + (j + 1), [colX(n - 1) - 0.5, 2.5, RZ + 1.5], 0.85); S.note = j ? 'اتحسب: عمود واحد جديد' : 'رسالة 1'; },
   whole(u, ctx) {
+    S.leg = 'col8';
     S.pull = 1; const p = look(ctx, 'name'), on = inside(p); S.pick = 9; S.keepN = 5; blocks(8, { k: i => i < 2 ? 0 : 1 }); cells(S.wall, full(8).map(i => [colX(i), CW, 1, 0, 0, i < 2 ? (on ? ORANGE : '#37506a') : i === 5 ? GREEN : ICE]), ICE, { lum: () => 0.55 }); S.busy = u % 4 < 1.4 ? 1 : 0; S.level = u % 4 < 1.4 ? (u % 4) / 1.4 * 33 : -1;
     tag('اسمي إيه؟', [colX(8) - 0.2, 2.4, RZ + 1.5], sm(u, 0.3, 0.3) * 0.8); tag('التسليم: يوم 5', [colX(5), 11, 3], 0.85); [['أنا كريم', 0], ['أهلًا يا كريم', 1], ['اسمي إيه؟', 2]].forEach(([t, i]) => put('h:' + t, [HIST[0], HIST[1] + 1 - i * 2.3, HIST[2] + 0.8])); const at = thread([TX + 4, 10, 4], [p[0], p[1] + 1.1, p[2]], on ? 5 : 2, on ? 0.24 : 0.05, on ? ORANGE : RED, sm(u, 0.7, 0.7)); if (on && u > 1.4) pulse(at, u, CREAM, 0.4);
     tag(on ? 'كريم' : 'مش عارف', [BUB[0], BUB[1] + 1.4, BUB[2]], pop(u, 1.2) * 1.15); if (u > 2) { tag('التسليم إمتى؟', [colX(13), 2.4, RZ + 1.5], 0.8); tag('التسليم يوم 5', [BUB[0], BUB[1] - 1.7, BUB[2]], pop(u, 3) * 0.95); }
   },
 };
+// كلمات الجملة القريبة، وكارتين كل كلمة
+function words(u, n, green = 99, t = () => 0) { for (let i = 0; i < n; i++) put(`q:${i}:${i >= green ? 'green' : 'cream'}`, [nx(i), 0, RZ], sm(u, t(i), 0.3)); }
+function note(i, k, v, kt = 'ice', vt = 'cream', dy = 0, dz = 0) { put('hk', [22.6, KY, RZ]); put('hv', [22.6, VY, RZ]); put(`k:${i}:${kt}`, [nx(i), mix(1, KY, k) + dy, RZ + dz], k); put(`v:${i}:${vt}`, [nx(i), mix(1, VY, v) + dy, RZ + dz], v); }
 // الشباك مليان: كل خانة جديدة بتزق أقدم خانة بره
 function slide(u, T, n, max = 99) { const a = Math.min(max, u / T), i0 = Math.floor(a), s = i0 + sm(a - i0, 0.25, 0.6); const x = i => colX(i) + (s - i0) * CW, out = i => { const d = (x(i) - colX(0)) / CW; return d > 0 ? 1 - Math.min(1, d) : Math.min(1, (x(i) - colX(COLS)) / CW + 0.001); }; if (max < 99 && i0 >= max) { blocks(COLS, { id: 1 }); sheets(full().map(i => [colX(i), 1]), 1, 0); return s; } blocks(n, { x, id: i0, k: out }); sheets(full(n).map(i => [x(i), out(i), 0, i === n - 1 && max > 9 ? ORANGE : 0]), 1, 0); return s; }
 
 /* ---------- الحلقات ---------- */
-const V1 = { yaw: 0.16, zoom: 1.45, at: [-6, 9.5, 2] }, V2 = { yaw: 0.05, zoom: 1.3, at: [1, 8.5, 2] }, VR = { yaw: 0, zoom: 1.4, at: [-2, 8, 4] }, VO = { yaw: 0, zoom: 1.7, at: [-3, 5.5, 5] }, VH = { yaw: 0.42, pitch: 0.12, zoom: 1.6, at: [2, 5.5, 4] }, VT = { yaw: 0.3, pitch: 0.06, zoom: 1.22, at: [-4, 12.5, 2] }, VK = { yaw: 0.9, pitch: 0.16, zoom: 1.02, at: [-4, 13, 0] }, VW = { yaw: 0.28, pitch: 0.08, zoom: 1.08, at: [-3.5, 13, 1] }, VS = { yaw: 0.12, pitch: 0.05, zoom: 1.02, at: [0.5, 12.5, 1] };
-const CH1 = 'الفصل 1: يسمع ويفتكر', CH2 = 'الفصل 2: يفهم', CH3 = 'الفصل 3: التمن', CH4 = 'الفصل 4: جوه الشباك', gbText = () => S.gb ? `الملاحظات: ${Math.round(S.gb)} جيجا` : '', noteText = () => S.note, GAUGE = [{ part: 'gauge', text: gbText, at: [0.1, 0, 0], size: 0.04 }], NOTE = [{ part: 'tower', text: noteText, size: 0.04, at: [0.12, 0.01, 0] }];
+const V1 = { yaw: 0.16, zoom: 1.45, at: [-6, 9.5, 2] }, V2 = { yaw: 0.05, zoom: 1.3, at: [1, 8.5, 2] }, VR = { yaw: 0, zoom: 1.4, at: [-2, 8, 4] }, VO = { yaw: 0, zoom: 1.7, at: [-3, 5.5, 5] }, VH = { yaw: 0.42, pitch: 0.12, zoom: 1.6, at: [2, 5.5, 4] }, VT = { yaw: 0.3, pitch: 0.06, zoom: 1.22, at: [-4, 12.5, 2] }, VK = { yaw: 0.9, pitch: 0.16, zoom: 1.02, at: [-4, 13, 0] }, VW = { yaw: 0.28, pitch: 0.08, zoom: 1.08, at: [-3.5, 13, 1] }, VN = { yaw: 0.04, zoom: 1.42, at: [3.8, 7, 5] }, VS = { yaw: 0.12, pitch: 0.05, zoom: 1.02, at: [0.5, 12.5, 1] };
+const CH1 = 'الفصل 1: يسمع ويفتكر', CH2 = 'الفصل 2: يفهم', CH3 = 'الفصل 3: الملاحظات وتمنها', NEAR = ['history', 'tokens', 'threads', 'dials', 'tower'], CH4 = 'الفصل 4: جوه الشباك', gbText = () => S.gb ? `الملاحظات: ${Math.round(S.gb)} جيجا` : '', noteText = () => S.note, GAUGE = [{ part: 'gauge', text: gbText, at: [0.1, 0, 0], size: 0.04 }], COUNT = [{ part: 'layer', text: () => S.note, size: 0.045, at: [0.2, 0.02, 0] }], NOTE = [{ part: 'tower', text: noteText, size: 0.04, at: [0.12, 0.01, 0] }];
 const START = { tag: 'أبسط حل', say: 'عايزه يفهمني ويرد. أبسط حل: قاموس، وكل كلمة ليها رقم.', fx: 'hi', loop: 7, view: V1, focus: ['dict'], keep: ['state'], about: { name: CH1, what: 'الكلمة تتحول لرقم، والموديل يتوقع الرقم اللي بعده.', cause: 'الموديل بيحسب بأرقام، مش بحروف.' } };
 const LINKS = [
   { tag: 'Tokens', view: V1, p: { say: 'رد! بس كلمة غريبة وقعت منه خالص.', fx: 'odd', focus: ['dict'], keep: ['state'], about: ['مشكلة: كلمة مش في القاموس', '"كريمووو" وقعت.', 'القاموس محدود، والكلام مالوش آخر: أسامي وأخطاء ولغات.'] },
@@ -151,39 +185,48 @@ const LINKS = [
     f: { say: 'نبعتله المحادثة من أولها، كل مرة.', fx: 'resend', loop: 8.5, focus: ['history'], keep: ['state'], add: ['history'], far: [14, 0, 8], about: 'history' } },
   { tag: 'Attention', view: VR, p: { say: 'افتكرني! بس الكلام طول، وأوله بهت.', fx: 'fade', focus: ['state'], without: ['history', 'tokens'], about: ['مشكلة: الملخص ضيق', 'كل كلمة جديدة بتصغّر اللي قبلها.', 'كل الكلام بيتضغط في ملخص مقاسه ثابت.'] },
     f: { say: 'نشيل العلبة، وكل كلمة تبص على اللي قبلها.', fx: 'attend', focus: ['threads', 'name'], add: ['threads'], drop: ['state'], with: ['name'], without: ['history', 'tokens'], select: 'name', about: 'threads' } },
-  { tag: 'Position', view: VO, p: { say: 'شايف الكل، بس مش عارف مين قبل مين.', fx: 'same', focus: ['threads'], without: ['history', 'tokens', 'core'], about: [CH2, 'جملتين عكس بعض، ونفس الخيوط بالظبط.', 'الـ Attention بيشوف مجموعة كلمات، مش ترتيب.'] },
+  { tag: 'Position', view: VO, p: { say: 'شايف الكل، بس مش عارف مين قبل مين.', fx: 'twin', focus: ['threads'], without: ['history', 'tokens', 'core'], about: [CH2, 'جملتين عكس بعض، ونفس الخيوط بالظبط.', 'الـ Attention بيشوف مجموعة كلمات، مش ترتيب.'] },
     f: { say: 'كل كلمة تلف بزاوية حسب مكانها.', fx: 'order', loop: 8, focus: ['dials'], keep: ['threads'], add: ['dials'], far: [0, -8, 6], without: ['history', 'tokens', 'core'], about: 'dials' } },
   { tag: 'Heads', view: VH, p: { say: 'الترتيب اتظبط، بس النظرة الواحدة بتخلط العلاقات.', fx: 'mixed', focus: ['threads'], without: ['history', 'tokens', 'core'], about: ['مشكلة: نظرة واحدة', 'خلطت "مين بارك" مع "ابن مين".', 'النظرة الواحدة بتطلع متوسط لكل العلاقات.'] },
     f: { say: '32 نظرة في نفس الوقت، وكل واحدة بتدور على حاجة.', fx: 'heads', loop: 9, focus: ['threads'], add: [], without: ['history', 'tokens', 'core'], about: { name: '32 Heads', use: '32 نظرة بالتوازي، ونتايجهم تتجمع.', why: 'كل واحدة بتتعلم علاقة لوحدها، فمفيش متوسط بيخلطهم. أدوارهم هنا أمثلة.' } } },
   { tag: '32 طبقة', view: VT, p: { say: 'وصل لهدى ووقف. السؤال محتاج خطوتين.', fx: 'onehop', focus: ['core'], keep: ['threads'], without: ['history', 'tokens'], about: ['مشكلة: خطوة واحدة', 'عرف إن مامة منى هي هدى، ووقف.', 'الطبقة الواحدة تبص مرة. ماتقدرش تبني على اللي لقته.'] },
     f: { say: 'نرص 32 طبقة، وكل طبقة تكمل على اللي قبلها.', fx: 'tower', loop: 10, focus: ['tower', 'layer'], keep: ['threads'], add: ['tower', 'layer'], drop: ['core'], far: [0, 16, 0], without: ['history', 'tokens'], select: 'layer', about: 'tower' } },
-  { tag: 'KV cache', view: VT, p: { say: 'جاوب صح! بس بيعيد كل الحساب مع كل كلمة.', fx: 'redo', loop: 2.4, focus: ['work'], with: ['work'], without: ['history', 'tokens', 'threads'], labels: NOTE, about: [CH3, 'كل كلمة بتولّع البرج كله من الأول.', 'مفيش حاجة محفوظة من حساب الكلمات اللي قبلها.'] },
-    f: { say: 'يكتب ملاحظاته مرة، ويسيبها محفوظة.', fx: 'cache', loop: 9, focus: ['wall'], add: ['wall'], without: ['history', 'tokens', 'threads'], labels: NOTE, about: 'wall' } },
+  { view: VN, seq: [
+    { tag: 'Key وValue', say: 'كل كلمة بتكتب كارتين: عنوان، ومحتوى.', fx: 'write', loop: 9, focus: ['layer', 'notes'], keep: ['notes'], add: ['notes'], without: NEAR, about: { name: CH3, use: 'كل كلمة تسيب ملاحظة يستخدمها اللي بعدها.', why: 'Key: أنا إيه. Value: المعلومة اللي جوايا. المكتوب هنا مثال، والحقيقي أرقام.' } },
+    { tag: 'Query', say: 'السؤال يعدي على العناوين، وياخد محتوى اللي يناسبه.', fx: 'query', focus: ['ask'], keep: ['notes'], add: ['ask'], select: 'ask', without: NEAR.filter(n => n !== 'threads'), about: 'ask' },
+    { tag: 'KV cache', say: 'كتب كلمة واحدة، ومسح كل الكروت. وهيكتبها تاني!', fx: 'erase', loop: 7, focus: ['notes'], keep: ['notes'], drop: ['ask'], without: NEAR, labels: COUNT, about: ['مشكلة: الكروت بتتمسح', '3 كلمات رد، واتكتب 21 مرة كارتين.', 'الموديل بيطلع كلمة في كل تشغيلة، ومابيسيبش حاجة وراه.'] },
+    { say: 'نفس الكروت! كل كلمة بتبص وراها بس، فكارتها مابيتغيرش.', fx: 'same', loop: 9, focus: ['notes', 'threads'], keep: ['notes'], without: NEAR.filter(n => n !== 'threads'), about: { name: 'ليه ينفع نحفظها؟', what: 'الكروت الجديدة طلعت زي القديمة بالظبط.', cause: 'الكلمة بتتأثر باللي قبلها بس، واللي قبلها ثابت.' } },
+    { say: 'طالما مابتتغيرش، نسيبها على الرف. ده الـ KV cache.', fx: 'keep', loop: 9, focus: ['rack'], keep: ['notes'], add: ['rack'], far: [0, -9, 8], without: NEAR, labels: COUNT, about: 'rack' },
+    { say: 'ده رف طبقة واحدة. 32 طبقة، يعني 32 رف: حيطة.', fx: 'stack', loop: 12, view: VT, focus: ['wall'], keep: ['notes', 'legend', 'tower'], add: ['wall', 'legend'], drop: ['rack', 'notes'], with: ['notes'], without: ['history', 'tokens', 'threads', 'dials'], about: 'wall' },
+    { say: 'المحادثة الحقيقية أطول بكتير. فكل عمود هيبقى 8 آلاف Token.', fx: 'scale', loop: 9, view: VT, with: ['notes'], focus: ['wall'], keep: ['legend', 'tower', 'notes'], without: ['history', 'tokens', 'threads', 'dials'], about: { name: 'تغيير المقياس', use: 'نشوف محادثة كبيرة في نفس المساحة.', why: 'العمود الواحد بقى 8 آلاف Token. الصف لسه طبقة.' } },
+  ] },
   { tag: 'مشاركة الملاحظات', view: VK, p: { say: 'سريع! بس الملاحظات أكبر من الموديل أربع مرات.', fx: 'thick', focus: ['wall'], keep: ['gauge'], with: ['gauge'], without: ['history', 'tokens', 'threads', 'dials'], labels: GAUGE, about: ['مشكلة: الملاحظات تخينة', '62 جيجا عند 128 ألف Token. الموديل كله 16.', 'كل نظرة من الـ 32 بتكتب ملاحظات لوحدها.'] },
     f: { say: 'كل أربع نظرات يشاركوا نفس الملاحظات.', fx: 'share', loop: 8, focus: ['wall'], keep: ['gauge'], with: ['gauge'], add: [], without: ['history', 'tokens', 'threads', 'dials'], labels: GAUGE, about: { name: 'GQA', use: 'الملاحظات تنزل للربع: من 62 لـ 16 جيجا.', why: '8 مجموعات بدل 32. الجودة قريبة من الأصل، مش زيه بالظبط.' } } },
   { tag: 'Context window', view: VW, p: { say: 'خسّت للربع، ولسه بتطول مع كل كلمة.', fx: 'grow', focus: ['wall'], keep: ['gauge'], with: ['gauge'], without: ['history', 'tokens', 'threads', 'dials'], labels: GAUGE, about: ['مشكلة: مالهاش آخر', 'عند 128 ألف Token بقت قد الموديل، والكارت اتملى.', 'كل Token بيزود عمود، والذاكرة محدودة.'] },
     f: { say: 'نحط حد أقصى. ده الـ Context window.', fx: 'frame', focus: ['window'], keep: ['gauge', 'wall'], with: ['gauge'], add: ['window'], far: [0, 0, 16], without: ['history', 'tokens', 'threads', 'dials'], labels: GAUGE, about: 'window' } },
   { tag: 'Compaction', view: VW, p: { say: 'اشتغل، بس اسمي كان أقدم حاجة فخرج.', fx: 'gone', focus: ['window'], keep: ['wall'], without: ['history', 'tokens', 'threads', 'dials'], about: [CH4, 'سألته عن اسمي، قال مش عارف.', 'الجديد زق القديم بره، واسمي كان في أول رسالة.'] },
     f: { say: 'نلخص القديم قبل ما يخرج.', fx: 'digest', loop: 9, focus: ['digest'], keep: ['wall', 'window'], add: ['digest'], far: [8, -6, 8], without: ['history', 'tokens', 'threads', 'dials'], about: 'digest' } },
-  { tag: 'Retrieval', view: VS, p: { say: 'المعلومة في النص؟ أسوأ من إنه مايشوفش الملفات!', fx: 'middle', focus: ['score', 'info'], keep: ['window', 'threads'], with: ['score', 'info'], select: 'info', without: ['history', 'tokens', 'dials', 'wall', 'digest'], about: ['مشكلة: تايه في الزحمة', 'أول الكلام 76%، النص 54%، الآخر 63%. من غير ملفات: 56%.', 'التركيز بيتوزع على كل اللي جوه. أرقام GPT-3.5-Turbo سنة 2023، والأحدث أرقامه مختلفة.'] },
+  { tag: 'Retrieval', view: VS, p: { say: 'المعلومة في النص؟ أسوأ من إنه مايشوفش الملفات!', fx: 'middle', focus: ['score', 'info'], keep: ['window', 'threads'], with: ['score', 'info'], select: 'info', without: ['history', 'tokens', 'dials', 'wall', 'digest', 'legend'], about: ['مشكلة: تايه في الزحمة', 'أول الكلام 76%، النص 54%، الآخر 63%. من غير ملفات: 56%.', 'التركيز بيتوزع على كل اللي جوه. أرقام GPT-3.5-Turbo سنة 2023، والأحدث أرقامه مختلفة.'] },
     f: { say: 'الملفات تفضل بره، وتدخل الحتة المطلوبة بس.', fx: 'fetch', loop: 9.5, focus: ['shelf'], keep: ['window', 'wall', 'digest', 'threads'], add: ['shelf'], far: [12, 0, 6], without: ['history', 'tokens', 'dials'], about: 'shelf' } },
   { tag: 'Prompt caching', view: VW, p: { say: 'صح! بس بيبني نفس الحيطة مع كل رسالة.', fx: 'rebuild', focus: ['wall'], keep: ['window', 'digest'], without: ['history', 'tokens', 'threads', 'dials', 'shelf'], labels: NOTE, about: ['مشكلة: شغل متكرر بين الرسايل', 'رسالة جديدة، والحيطة كلها اتبنت تاني.', 'الملاحظات اتمسحت بعد ما الرد خلص.'] },
     f: { say: 'أول الكلام ثابت؟ يبقى نسيب حيطته مبنية.', fx: 'stay', loop: 10, focus: ['saved'], keep: ['window', 'digest', 'wall'], add: ['saved'], far: [0, -8, 6], without: ['history', 'tokens', 'threads', 'dials', 'shelf'], labels: NOTE, about: 'saved' } },
 ];
-const NAMES = ['chat', 'moving', 'dict', 'tokens', 'core', 'state', 'history', 'threads', 'dials', 'name', 'tower', 'layer', 'work', 'wall', 'gauge', 'window', 'digest', 'score', 'info', 'shelf', 'saved'], FIRST = ['chat', 'moving', 'dict', 'core', 'state'];
+const NAMES = ['chat', 'moving', 'dict', 'tokens', 'core', 'state', 'history', 'threads', 'dials', 'name', 'tower', 'layer', 'notes', 'ask', 'rack', 'legend', 'wall', 'gauge', 'window', 'digest', 'score', 'info', 'shelf', 'saved'], FIRST = ['chat', 'moving', 'dict', 'core', 'state'];
 const NAME_END = [14.1 - 12.5, 0, 0];
 function plan() {
   const steps = [], on = new Set(FIRST), txt = a => Array.isArray(a) ? { name: a[0], what: a[1], cause: a[2] } : a;
   const add = (l, d, extra) => { const { with: w = [], without = [], add: _a, far: _f, drop: _d, about, ...rest } = d, shown = new Set([...on, ...w]); without.forEach(n => shown.delete(n)); steps.push({ view: l.view, glass: true, ...rest, focus: [...rest.focus, ...(rest.keep || []).filter(n => n === 'threads' || n === 'wall'), 'chat', 'moving'], about: txt(about), ...extra, hide: NAMES.filter(n => !shown.has(n)) }); };
   add({ view: V1 }, START);
-  for (const l of LINKS) { add(l, l.p, { tag: l.tag, ...(l.f.far ? { explode: Object.fromEntries(l.f.add.map(n => [n, l.f.far])) } : {}) }); l.f.add.forEach(n => on.add(n)); (l.f.drop || []).forEach(n => on.delete(n)); add(l, l.f); }
+  for (const l of LINKS) {
+    if (l.seq) { l.seq.forEach((d, i) => { const nx1 = l.seq[i + 1]; (d.add || []).forEach(n => on.add(n)); (d.drop || []).forEach(n => on.delete(n)); const ex = { ...(d.view ? {} : { layer: [6, 6, -2] }), ...(nx1?.far ? Object.fromEntries(nx1.add.map(n => [n, nx1.far])) : {}) }; add(l, d, { explode: ex }); }); continue; }
+    add(l, l.p, { tag: l.tag, ...(l.f.far ? { explode: Object.fromEntries(l.f.add.map(n => [n, l.f.far])) } : {}) }); l.f.add.forEach(n => on.add(n)); (l.f.drop || []).forEach(n => on.delete(n)); add(l, l.f); }
   add({ view: { yaw: 0.14, pitch: 0.06, zoom: 0.84, at: [0.5, 17, 1] } }, { say: 'هو مابينساش. هو بيشوف اللي جوه الشباك بس.', fx: 'whole', focus: ['name'], keep: NAMES, with: ['name'], select: 'name', without: ['dials'], about: { name: 'النظام كامل', what: 'اسمي جوه الشباك، فعرفه. طلّعه بإيدك، هيقول مش عارف.', cause: 'مفيش ذاكرة جوه الموديل. فيه اللي قدامه دلوقتي بس.' } }, { tag: 'النظام كامل' });
   return steps;
 }
 
 const model = {
   title: 'ليه الـ AI بينسى كلامك؟',
-  size: 0.6, apartAll: true, apartSkip: ['dict', 'core', 'state', 'work', 'gauge', 'score', 'info', 'name', 'dials'], stepsName: ['المراحل', 'مرحلة'],
+  size: 0.6, apartAll: true, apartSkip: ['dict', 'core', 'state', 'notes', 'ask', 'rack', 'legend', 'gauge', 'score', 'info', 'name', 'dials'], stepsName: ['المراحل', 'مرحلة'],
   infoTitles: [['what', 'اللي حصل'], ['cause', 'السبب'], ['use', 'فايدته'], ['why', 'بيشتغل إزاي']],
   info: {
     dict: { name: 'قاموس كلمات', use: 'كل كلمة ليها رقم.', why: 'الموديل بيحسب بأرقام.' }, tokens: { name: 'Tokens', use: 'أي كلمة تتكتب، حتى الغريبة.', why: 'القاموس فيه حتت بدل كلمات كاملة. في Llama 3.1 حوالي 128 ألف حتة.' },
@@ -191,7 +234,7 @@ const model = {
     history: { name: 'سجل المحادثة', use: 'يدي الموديل كل اللي فات.', why: 'التطبيق هو اللي بيحفظه، ويبعته كله مع كل رسالة.' }, threads: { name: 'Attention', use: 'كل كلمة توصل لأي كلمة قبلها مباشرة.', why: 'لكل كلمة قديمة وزن. الخيط الأتخن وزنه أكبر.' },
     name: { name: 'اسمي', use: 'امسك الكارت وحركه، وشوف الخيوط والرد.', why: 'الموديل بيقرا اللي جوه الشباك بس.' }, dials: { name: 'Position', use: 'يعرف مين قبل مين.', why: 'أرقام كل كلمة بتلف بزاوية حسب مكانها. الطريقة اسمها RoPE.' },
     tower: { name: 'البرج: 32 طبقة', use: 'أسئلة محتاجة أكتر من خطوة.', why: 'نتيجة كل طبقة تدخل للي فوقها. حجم الموديل كله 16 جيجا.' }, layer: { name: 'طبقة واحدة', use: 'فيها الـ 32 نظرة.', why: 'كل نقطة هنا Head. اسحبها من البرج وبص عليها.' },
-    work: { name: 'حساب متكرر', use: 'ولا حاجة، نفس النتيجة كل مرة.', why: 'كل خانة: كلمة في طبقة.' }, wall: { name: 'KV cache', use: 'مايعيدش حساب اللي فات.', why: 'عمود لكل كلمة، وصف لكل طبقة. الحجم هنا بنفس مسطرة الموديل.' }, gauge: { name: 'ذاكرة الكارت', use: 'الموديل والملاحظات مع بعض.', why: 'مثال: كارت 32 جيجا.' },
+    notes: { name: 'كروت الملاحظات', use: 'اللي بعدها يدوّر فيها بدل ما يعيد القراية.', why: 'كل كلمة ليها Key وValue.' }, ask: { name: 'Query: كارت السؤال', use: 'امسكه وقربه من أي عنوان.', why: 'السؤال بيتقارن بكل الـ Keys. الأقرب بياخد أكبر نسبة، ومحتواه يدخل في الرد.' }, rack: { name: 'KV cache', use: '8 مرات كتابة بدل 21.', why: 'الكارت بيتكتب مرة ويفضل. الكلمة الجديدة بس هي اللي تكتب.' }, legend: { name: 'مفتاح الرسم', use: 'العمود كلام، والصف طبقة.', why: 'بعد تغيير المقياس، العمود بقى 8 آلاف Token.' }, wall: { name: 'KV cache', use: 'مايعيدش حساب اللي فات.', why: 'عمود لكل كلمة، وصف لكل طبقة. الحجم هنا بنفس مسطرة الموديل.' }, gauge: { name: 'ذاكرة الكارت', use: 'الموديل والملاحظات مع بعض.', why: 'مثال: كارت 32 جيجا.' },
     window: { name: 'Context window', use: 'حد أقصى للكلام اللي الموديل بيشوفه.', why: 'بيتحدد بالذاكرة والتكلفة، وبالطول اللي الموديل اتدرب عليه.' }, digest: { name: 'Compaction', use: 'المهم من القديم يفضل جوه.', why: 'القديم يتلخص، والملخص ياخد مكانه. وممكن يضيّع تفاصيل.' },
     score: { name: 'الدقة حسب المكان', use: '20 ملف، والإجابة في واحد منهم.', why: 'أرقام بحث Lost in the Middle.' }, info: { name: 'المعلومة', use: 'انقلها من النص للأول، وشوف الدقة.', why: 'نفس المعلومة ونفس الملفات. المكان بس اللي اتغير.' },
     shelf: { name: 'Retrieval', use: 'الملفات بره، والمطلوب بس يدخل.', why: 'السؤال يدوّر على أقرب جزء، والجزء ده بس يتحط في الشباك.' }, saved: { name: 'Prompt caching', use: 'رسالة جديدة، حساب للجديد بس.', why: 'لو أول الكلام ماتغيرش، ملاحظاته تتعاد زي ماهي.' },
@@ -200,7 +243,7 @@ const model = {
 
   async build(ctx) {
     if (S) { S.tex.dispose(); for (const p of Object.values(S.P)) p.mat.dispose(); } const { THREE } = ctx; await Promise.all(['ابج', 'abc 123'].map(t => document.fonts.load('600 40px Alexandria', t).catch(() => 0)));
-    const TWX = 2048, THX = 2048, cv = document.createElement('canvas'); cv.width = TWX; cv.height = THX; const g2 = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; let px = 4, py = 4, ph = 0; const seen = {}, PX = 34, bare = 'rgba(0,0,0,0)', font = s => `600 ${s}px Alexandria,system-ui,Tahoma,sans-serif`;
+    const TWX = 2048, THX = 3072, cv = document.createElement('canvas'); cv.width = TWX; cv.height = THX; const g2 = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; let px = 4, py = 4, ph = 0; const seen = {}, PX = 34, bare = 'rgba(0,0,0,0)', font = s => `600 ${s}px Alexandria,system-ui,Tahoma,sans-serif`;
     const plate = (text, w, h, tone = 'ice', fill = 'rgba(4,28,53,.9)', line = true) => {
       const key = [text, w, h, tone, fill].join('|'); let q0 = seen[key];
       if (!q0) {
@@ -239,8 +282,13 @@ const model = {
     part('threads', [0, 0, 0], [], [], [inst(new THREE.CylinderGeometry(1, 1, 1, 6).translate(0, 0.5, 0), 640)], fxd);
     part('dials', [0, 0, RZ], [], [], [inst(new THREE.TorusGeometry(0.72, 0.09, 6, 24), 14), inst(new THREE.BoxGeometry(0.2, 0.78, 0.22).translate(0, 0.36, 0), 14)], fxd);
     const q1 = rows.longOk[1]; const nameHome = [q1.x, 0, RZ]; part('name', nameHome, [slab(q1.w * q1.k, TH * q1.k, 0.5, q1.x, 0, RZ - 0.3)], [say('كريم', q1.w * q1.k, TH * q1.k, 'orange', q1.x, 0, RZ + 0.05)], [], { ignoreSize: true });
-    /* الملاحظات */
-    const box = () => new THREE.BoxGeometry(1, 1, 1); part('work', [0, Y0 + H / 2, 0], [], [], [inst(box(), 420)], fxd); part('wall', [0, Y0 + H / 2, 0], [], [], [inst(box(), 620)]); part('gauge', [TX - 4, 31, 0], [slab(CARD_GB * GU, 1.8, 1.8, TX - 4 + CARD_GB * GU / 2, 31, 0)], [say('كارت 32 جيجا', 0, 1.6, 'ice', TX - 4 + 5, 33.2, 0)], [inst(box(), 3)], { ignoreSize: true });
+    /* الملاحظات من قريب */
+    part('notes', [0, 0, 0], [], [], [], fxd); card('notes', 'hk', 'العنوان: Key', 7.4, 2.2, 'ice'); card('notes', 'hv', 'المحتوى: Value', 7.4, 2.2, 'cream'); NW.forEach(([w, k, v], i) => { for (const t of ['cream', 'green', 'orange']) card('notes', `q:${i}:${t}`, w, NK, 2.5, t); if (k) { for (const t of ['ice', 'red', 'green', 'orange']) card('notes', `k:${i}:${t}`, k, NK, 2.4, t, t === 'red' ? redFill : undefined); for (const t of ['cream', 'red', 'green', 'orange']) card('notes', `v:${i}:${t}`, v, NK, 2.4, t, t === 'red' ? redFill : undefined); } });
+    part('ask', ASK, [slab(5.4, 2.4, 0.5, ASK[0], ASK[1], ASK[2] - 0.3)], [say('عايز مكان', 5.4, 2.4, 'orange', ...ASK)], [Object.assign(new THREE.Mesh(new THREE.BoxGeometry(8, 7, 3)), { visible: false })], { ignoreSize: true }); // المجسم المخفي بيوسع مكان المسك
+    part('rack', [0, 6.2, RZ], [slab(38, 0.3, 2.4, -0.6 + 1.5, KY - 1.45, RZ), slab(38, 0.3, 2.4, 0.9, VY - 1.42, RZ), rod([20, KY - 1.45, RZ], [20, VY + 1.6, RZ], 0.16), rod([-18.2, KY - 1.45, RZ], [-18.2, VY + 1.6, RZ], 0.16)], [say('KV cache', 0, 2.2, 'orange', 0.9, VY + 2.6, RZ)]);
+    part('legend', [0, 0, 0], [], [], [], fxd); card('legend', 'l:col1', 'عمود = كلمة', 0, 2, 'cream'); card('legend', 'l:col8', 'عمود = 8 آلاف Token', 0, 2, 'cream'); card('legend', 'l:row', 'صف = طبقة', 0, 2, 'ice');
+    /* الحيطة */
+    const box = () => new THREE.BoxGeometry(1, 1, 1); part('wall', [0, Y0 + H / 2, 0], [], [], [inst(box(), 620)]); part('gauge', [TX - 4, 31, 0], [slab(CARD_GB * GU, 1.8, 1.8, TX - 4 + CARD_GB * GU / 2, 31, 0)], [say('كارت 32 جيجا', 0, 1.6, 'ice', TX - 4 + 5, 33.2, 0)], [inst(box(), 3)], { ignoreSize: true });
     /* الشباك */
     const { x0, x1, y0, y1, z0, z1 } = WIN, E = []; for (const y of [y0, y1]) for (const z of [z0, z1]) E.push(rod([x0, y, z], [x1, y, z], 0.17)); for (const x of [x0, x1]) for (const z of [z0, z1]) E.push(rod([x, y0, z], [x, y1, z], 0.17)); for (const x of [x0, x1]) for (const y of [y0, y1]) E.push(rod([x, y, z0], [x, y, z1], 0.17)); part('window', [0.5, 11, 2], E, [say('Context window: 128K', 0, 2.1, 'orange', -5, y1 + 1.6, z1)]);
     part('digest', [14.1, 0, RZ], [slab(3.9, 2.4, 1.6, 14.1, 0, RZ)], [say('ملخص', 3.8, 2.2, 'orange', 14.1, 0, RZ + 0.85)]);
@@ -250,7 +298,7 @@ const model = {
     const file = i => [SHELF[0] + 3.3 - (i % 4) * 2.2, SHELF[1] + 5 - Math.floor(i / 4) * 2.7, SHELF[2] + 0.5]; part('shelf', SHELF, [0, 1, 2, 3, 4].map(k => slab(10, 0.2, 2.6, SHELF[0], SHELF[1] + 3.75 - k * 2.7, SHELF[2] + 0.3)), [say('20 ملف بره', 0, 1.9, 'cream', SHELF[0], SHELF[1] + 7.6, SHELF[2])], [inst(box(), 20)]);
     part('saved', [8, 2.8, 0], [], [], [new THREE.Mesh(new THREE.BoxGeometry(1, 0.7, 5).translate(-0.5, 0, 0))]); card('saved', 'keep', 'محفوظ', 0, 2, 'orange');
     tex.needsUpdate = true; const [sx] = [nameHome]; NAME_END.splice(0, 3, 14.1 - sx[0], 2.7 - sx[1], 7.6 - sx[2]);
-    S = { P, cards, rows, tex, file, dots: [], segs: [], dial: [], wall: [], work: [], lit: 0, wave: 0, rise: 1, keepN: 5, M, col: new THREE.Color(), q: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), a: new THREE.Vector3(), b: new THREE.Vector3(), v: new THREE.Vector3(), has: () => false, m: Object.fromEntries(['moving', 'threads', 'work', 'wall', 'gauge', 'score', 'shelf', 'saved', 'core', 'tower', 'layer'].map(n => [n, P[n].o.children.find(m => m.isInstancedMesh) || P[n].o.children[0]])), rings: P.dials.o.children.slice(0, 2) };
+    S = { P, cards, rows, tex, file, dots: [], segs: [], dial: [], wall: [], hit: 0, lit: 0, wave: 0, rise: 1, keepN: 5, M, col: new THREE.Color(), q: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), a: new THREE.Vector3(), b: new THREE.Vector3(), v: new THREE.Vector3(), has: () => false, m: Object.fromEntries(['moving', 'threads', 'wall', 'gauge', 'score', 'shelf', 'saved', 'core', 'tower', 'layer'].map(n => [n, P[n].o.children.find(m => m.isInstancedMesh) || P[n].o.children[0]])), rings: P.dials.o.children.slice(0, 2) };
     S.m.saved = P.saved.o.children[0]; const st = this.steps[this.steps.length - 1]; st.explode = { name: NAME_END, tokens: [0, 15.8, 0] };
     begin(); S.gb = 15.62; S.keepN = 5; S.hot = 9; sheets(full().map(i => [colX(i), 1]), 1, 0); this.draw(ctx);
   },
@@ -261,11 +309,12 @@ const model = {
     S.lit += ((S.busy ? 1 : 0.15) - S.lit) * (1 - Math.exp(-ctx.dt * 6)); S.wave += ctx.dt * (S.busy ? 1 : 0.25);
     fill(m.moving, S.dots, ([p, c1, r1], i) => { M.makeScale(r1, r1, r1).setPosition(...p); m.moving.setColorAt(i, col.set(c1)); });
     fill(m.threads, S.segs, ([p, e, w, c1], i) => { a.set(...p); b.set(...e).sub(a); const L = b.length() || 1e-4; q.setFromUnitVectors(up, b.divideScalar(L)); M.compose(a, q, v.set(w, L * 1.03, w)); m.threads.setColorAt(i, col.set(c1)); });
-    for (const n of ['wall', 'work']) fill(m[n], S[n], ([x, y, z, w, h, d, c1, lum], i) => { M.makeScale(Math.max(1e-3, w), Math.max(1e-3, h), Math.max(1e-3, d)).setPosition(x, y - (Y0 + H / 2), z); m[n].setColorAt(i, col.set(c1).multiplyScalar(lum)); });
+    for (const n of ['wall']) fill(m[n], S[n], ([x, y, z, w, h, d, c1, lum], i) => { M.makeScale(Math.max(1e-3, w), Math.max(1e-3, h), Math.max(1e-3, d)).setPosition(x, y - (Y0 + H / 2), z); m[n].setColorAt(i, col.set(c1).multiplyScalar(lum)); });
     S.rings.forEach((mesh, j) => fill(mesh, S.dial, ([x, y, z, an], i) => { q.setFromAxisAngle(a.set(0, 0, 1), -an); M.compose(b.set(x, y, z - RZ), q, v.set(1, 1, 1)); mesh.setColorAt(i, col.set(j ? ORANGE : ICE).multiplyScalar(j ? 1 : 0.6)); }));
     for (let i = 0; i < 48; i++) { const w = 0.5 + 0.5 * Math.sin(S.wave * 9 + i * 2.7); m.core.setColorAt(i, col.set(ICE).multiplyScalar(0.05 + S.lit * w * w * 0.95)); } m.core.instanceColor.needsUpdate = true;
     for (let l = 0; l < LAYERS; l++) { const d = S.level - l, on = S.level >= 0 && d > 0 ? Math.max(0.16, 1 - d / 5) : 0.12; m.tower.setColorAt(l, col.set(on > 0.3 ? CREAM : ICE).multiplyScalar(S.level < 0 ? 0.2 + 0.05 * Math.sin(S.wave * 3 + l) : on)); } m.tower.instanceColor.needsUpdate = true;
     for (let h = 0; h < 32; h++) { const w = 0.5 + 0.5 * Math.sin(ctx.t * 2.2 + h * 1.9); m.layer.setColorAt(h, col.set(h % 8 < 4 ? ORANGE : CREAM).multiplyScalar(0.35 + 0.65 * w)); } m.layer.instanceColor.needsUpdate = true;
+    if (S.has('legend') && S.leg) for (const n of S.leg.split(' ')) put('l:' + n, n === 'row' ? [21.6, 8, 2] : [9.5, Y0 + H + 1.7, 1.5], 1);
     /* العداد: الموديل ثم الملاحظات، والأحمر اللي زاد عن الكارت */
     const free = CARD_GB - MODEL_GB, over = S.gb - free, G = [[0, MODEL_GB, ICE, 0.45], [MODEL_GB, Math.min(S.gb, free), over > -0.6 ? RED : ORANGE, 0.85], [CARD_GB, Math.max(0, over), RED, 1]]; G.forEach(([s, w, c1, lum], i) => { M.makeScale(Math.max(1e-3, w * GU), 1.4, 1.4).setPosition((s + w / 2) * GU, 0, 0); m.gauge.setMatrixAt(i, M); m.gauge.setColorAt(i, col.set(c1).multiplyScalar(lum)); }); flush(m.gauge);
     if (S.hot >= 0) SCORE.forEach(([i, val], j) => { const h = val * SU * S.rise, on = S.hot === i, tone = on ? (i === 9 ? 'red' : 'orange') : 'ice'; M.makeScale(2.2, Math.max(0.01, h), 2.2).setPosition(docX(i), Y0 + h / 2 - 12, 0); m.score.setMatrixAt(j, M); m.score.setColorAt(j, col.set(TONES[tone]).multiplyScalar(on ? 0.95 : 0.4)); put(`v${i}:${tone}`, [docX(i) + (i ? i > 10 ? 0.8 : 0 : -0.8), Y0 + h + 1.5, 1.4], S.rise); }); flush(m.score);
@@ -274,7 +323,7 @@ const model = {
   },
   paint(ctx, fx, u) { const s = this.steps[ctx.step]; S.has = n => !!s && !(s.hide || []).includes(n); begin(); FX[fx](u, ctx); if (!S.has('score')) S.hot = -1; this.draw(ctx); },
   tick(ctx) {
-    const s = this.steps[ctx.step], t = ctx.stepT, open = !s ? Math.max(0, 1 - t * 3) : ctx.prev < 0 ? sm(t, 0.5, 0.7) : 1; for (const [n, p] of Object.entries(S.P)) p.mat.opacity = open * (1 - (s?.keep?.includes(n) || n === 'chat' || n === 'moving' ? 0 : 0.5) * ctx.parts[n].mats.own.uFade.value);
+    const s = this.steps[ctx.step], t = ctx.stepT, open = !s ? Math.max(0, 1 - t * 3) : ctx.prev < 0 ? sm(t, 0.5, 0.7) : 1; for (const [n, p] of Object.entries(S.P)) p.mat.opacity = open * (1 - (s?.keep?.includes(n) || n === 'chat' || n === 'moving' || n === 'legend' ? 0 : 0.5) * ctx.parts[n].mats.own.uFade.value);
     if (s) this.paint(ctx, s.fx, s.loop ? t % s.loop : t);
   },
 };
@@ -294,9 +343,14 @@ const READ = [
   'فخلّيناه يبص 32 مرة في نفس اللحظة. واحدة تدور على مين بارك، وواحدة على ابن مين، والباقي على حاجات تانية. الأدوار دي مثال، الموديل بيتعلمها لوحده.',
   'فهم العلاقات. سألته: منى مامتها هدى، وهدى دكتورة، مامة منى شغلها إيه؟ وصل لهدى ووقف. السؤال محتاج خطوتين، وهو بيبص مرة واحدة.',
   'نرص 32 طبقة فوق بعض. طبقة تحت تعرف إنها هدى، وطبقة فوق تاخد النتيجة وتسأل: هدى شغلها إيه؟ وأقدر أسحب طبقة من البرج، والنقط دي هي الـ 32 نظرة.',
-  'جاوب صح! بس بص على الشغل: مع كل كلمة بيكتبها، بيرجع يحسب كل الكلام اللي فات، في كل الطبقات، من الأول. نفس الحساب ونفس النتيجة.',
-  'فيكتب ملاحظاته ويسيبها. كل عمود كلمة، وكل صف طبقة. الكلمة الجديدة تزود عمود واحد، والباقي محفوظ. الحيطة دي اسمها كيه في كاش.',
-  'بقى سريع. كبّرنا الصورة: كل خانة دلوقتي 8 آلاف توكن. لو كل نظرة من الـ 32 كتبت ملاحظات لوحدها، نوصل لحوالي 62 جيجا. والموديل كله 16!',
+  'جاوب صح. بس الكلمة بتلاقي اللي محتاجاه إزاي؟ نقرّب على طبقة واحدة، وجملة صغيرة: كريم ساكن في أسوان، ساكن فين؟ كل كلمة بتكتب كارتين: عنوان بيقول أنا إيه، ومحتوى فيه المعلومة. أسوان عنوانها مكان.',
+  'كلمة فين تطلع كارت سؤال: عايز مكان. يعدي على العناوين. فعل؟ لأ. شخص؟ لأ. مكان؟ أيوه! ياخد المحتوى ويكتب أسوان. جوه الموديل دي أرقام، وبياخد نسبة من كل كارت، بس النسبة الأكبر من أسوان.',
+  'كتب أسوان، وبص حصل إيه: الكروت كلها اتمسحت! عشان يكتب الكلمة اللي بعدها، كتب كل الكروت من الأول. ستة، وبعدها سبعة، وبعدها تمانية. واحد وعشرين مرة، عشان تلات كلمات.',
+  'حطيت الكروت القديمة على الجديدة: نفس الكروت بالظبط. والسبب إن كل كلمة بتبص على اللي قبلها بس. فمهما كتبنا بعدها، كارتها مابيتغيرش. يبقى بنعيده ليه؟',
+  'فبدل ما نمسحها، نركنها على رف. الستة الأولانيين اتكتبوا مرة، وبعد كده كل كلمة جديدة تكتب كارتينها بس. تمانية بدل واحد وعشرين. الرف ده اسمه كيه في كاش: كيه يعني كي، وفي يعني فاليو.',
+  'كل ده كان في طبقة واحدة. والموديل فيه 32 طبقة، وكل طبقة بتكتب كروتها لوحدها. يعني 32 رف فوق بعض، والرفوف دي عملت حيطة. اقراها كده: العمود كلمة، والصف طبقة.',
+  'المحادثة الحقيقية مش تمن كلمات، دي ممكن توصل لمية ألف. فهنصغّر الصورة: كل 8 آلاف توكن يتضغطوا في عمود واحد. من هنا ورايح، العمود يعني 8 آلاف توكن، والصف لسه طبقة.',
+  'بقى سريع. بس فاكر الـ 32 نظرة اللي جوه كل طبقة؟ كل نظرة ليها كشكول كروت لوحدها، وكل لوح هنا كشكول. عند 128 ألف توكن وصلوا لحوالي 62 جيجا. والموديل كله 16!',
   'الحل إن كل أربع نظرات يذاكروا من نفس الكشكول. بدل 32 كشكول بقوا 8، والحيطة خسّت للربع: من 62 لـ 16 جيجا، والجودة فضلت قريبة.',
   'خسّت، بس لسه بتطول مع كل كلمة. عند 128 ألف توكن بقت 16 جيجا. وأهي بتتطوي جنب الموديل: نفس حجمه! والكارت اتملى.',
   'فلازم حد أقصى، والإطار ده هو الكونتكست ويندو. خانة جديدة تدخل، وأقدم خانة تخرج. والحد مش ذاكرة بس، الموديل كمان لازم يتدرب على الطول ده.',
