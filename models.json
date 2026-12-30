@@ -2,6 +2,92 @@
   "engine": 16,
   "models": [
     {
+      "id": "khufu-boat",
+      "title": "إزاي مركب خوفو اتنقلت من غير ما تميل؟",
+      "version": 1,
+      "category": "إنشاءات",
+      "tags": [
+        "مركب",
+        "خوفو",
+        "مركب الشمس",
+        "خوفو",
+        "هرم",
+        "الهرم",
+        "المتحف المصري الكبير",
+        "المتحف",
+        "نقل",
+        "نقل ثقيل",
+        "قفص",
+        "بستم",
+        "هيدروليك",
+        "ونش",
+        "كوبري",
+        "خط سير",
+        "طريق الفيوم",
+        "محاكاة",
+        "مشكلة وحل",
+        "khufu",
+        "solar boat",
+        "khufu ship",
+        "GEM",
+        "SPMT",
+        "Sarens",
+        "BESIX",
+        "crane",
+        "transport",
+        "giza"
+      ],
+      "sources": [
+        {
+          "title": "تقرير Sarens السنوي 2021",
+          "url": "https://www.sarens.com/media/tiny/ANNUAL_REPORT_SARENS_V8%20(small).pdf",
+          "used": "12 محور K24 و12 محور K25، الكوبري 52 × 5.6 متر، فرق 20 سم، الميل لحد 3 درجات، المركب 20 طن والإجمالي 100، والونش CC4800"
+        },
+        {
+          "title": "KAMAG / TII: نقل المركب",
+          "url": "https://www.tii-group.com/tii/press/detail/ship-from-pharaoh-cheops-era-travels-on-kamag-modular-transporters",
+          "used": "القفص 80 طن، سبب الطبقتين، وصورتين اتقاس منهم طول وارتفاع القفص وترتيب العجل"
+        },
+        {
+          "title": "BESIX: تقرير نقل المركب 2021",
+          "url": "https://annualreport.besix.com/wp-content/uploads/2021/05/Besix_AR2021_KeyProjects_Khufu.pdf",
+          "used": "المسافة 8.5 كم، السرعة 1 كم/س، المنحدر المحسوب، والرفع 30 متر والنزول من السقف"
+        },
+        {
+          "title": "كتالوج Sarens SPMT",
+          "url": "https://www.sarens.com/media/1518047/spb_-_spmt_-_draft_05.2017.pdf",
+          "used": "عرض العربيات والمسافة بين المحاور وأقل ارتفاع ومشوار البستم"
+        },
+        {
+          "title": "الوطن: خطة نقل المركب، 6 أغسطس 2021",
+          "url": "https://www.elwatannews.com/news/details/5623468",
+          "used": "خط السير، القناطر الستة، فتحة السور، وكباري المشاة 7 متر. اتقرا ملخص الصفحة"
+        },
+        {
+          "title": "الأهرام ويكلي: A royal boat, the last journey",
+          "url": "https://english.ahram.org.eg/NewsContentP/50/418844/AlAhram-Weekly/A-royal-boat-The-last-journey.aspx",
+          "used": "المساند المبطنة، ومراقبة الاهتزاز، وتجارب المحاكاة، وفكرة الفك"
+        },
+        {
+          "title": "NOVA: Explore a Pharaoh's Boat",
+          "url": "https://www.pbs.org/wgbh/nova/pharaoh/expl-11.html",
+          "used": "صورة شكل المقدمة والجسم والعواميد في المتحف القديم"
+        },
+        {
+          "title": "OpenStreetMap",
+          "url": "https://www.openstreetmap.org/copyright",
+          "used": "شكل الطرق في خط السير. © مساهمو OpenStreetMap"
+        },
+        {
+          "title": "Open Topo Data (SRTM 30m)",
+          "url": "https://www.opentopodata.org/datasets/srtm/",
+          "used": "ارتفاعات الهضبة وميل الطريق"
+        }
+      ],
+      "timeline": true,
+      "strip": 1
+    },
+    {
       "id": "context-window",
       "title": "ليه الـ AI بينسى كلامك؟",
       "version": 1,
