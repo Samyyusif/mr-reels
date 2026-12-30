@@ -2,6 +2,93 @@
   "engine": 16,
   "models": [
     {
+      "id": "context-window",
+      "title": "ليه الـ AI بينسى كلامك؟",
+      "version": 1,
+      "category": "ذكاء اصطناعي",
+      "tags": [
+        "context window",
+        "توكن",
+        "token",
+        "attention",
+        "KV cache",
+        "ذاكرة",
+        "نسيان",
+        "LLM",
+        "موديل",
+        "Transformer",
+        "طبقات",
+        "heads",
+        "GQA",
+        "RoPE",
+        "compaction",
+        "RAG",
+        "retrieval",
+        "prompt caching",
+        "context rot",
+        "lost in the middle",
+        "شات",
+        "AI",
+        "كريم",
+        "سياق",
+        "مشكلة وحل"
+      ],
+      "sources": [
+        {
+          "title": "The Llama 3 Herd of Models",
+          "url": "https://arxiv.org/abs/2407.21783",
+          "used": "مقاسات Llama 3.1 8B: 32 طبقة، 32 Head، 8 KV Heads، قاموس 128 ألف"
+        },
+        {
+          "title": "Llama 3.1، Hugging Face",
+          "url": "https://huggingface.co/blog/llama31",
+          "used": "حجم الموديل 16 جيجا، والملاحظات 1.95 عند 16 ألف Token و15.62 عند 128 ألف"
+        },
+        {
+          "title": "Subword Units",
+          "url": "https://arxiv.org/abs/1508.07909",
+          "used": "تقطيع الكلمات اللي مش في القاموس"
+        },
+        {
+          "title": "Bahdanau: Jointly Learning to Align and Translate",
+          "url": "https://arxiv.org/abs/1409.0473",
+          "used": "الملخص الثابت عنق زجاجة مع الجمل الطويلة"
+        },
+        {
+          "title": "Attention Is All You Need",
+          "url": "https://arxiv.org/abs/1706.03762",
+          "used": "Attention، والترتيب، وسبب تعدد الـ Heads"
+        },
+        {
+          "title": "A Mathematical Framework for Transformer Circuits",
+          "url": "https://transformer-circuits.pub/2021/framework/index.html",
+          "used": "الفرق بين طبقة واحدة وطبقتين"
+        },
+        {
+          "title": "GQA",
+          "url": "https://arxiv.org/abs/2305.13245",
+          "used": "مشاركة الملاحظات بين الـ Heads، وجودة قريبة من الأصل"
+        },
+        {
+          "title": "Lost in the Middle",
+          "url": "https://arxiv.org/abs/2307.03172",
+          "used": "دقة GPT-3.5-Turbo حسب مكان المعلومة، 20 ملف، ومن غير ملفات"
+        },
+        {
+          "title": "Effective context engineering، Anthropic",
+          "url": "https://anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+          "used": "Compaction وفقد التفاصيل، وجلب المطلوب وقت الحاجة"
+        },
+        {
+          "title": "Prompt caching، توثيق Claude",
+          "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
+          "used": "إعادة استخدام أول الكلام لو ماتغيرش"
+        }
+      ],
+      "timeline": false,
+      "strip": 1
+    },
+    {
       "id": "company-ai",
       "title": "ليه الشات لوحده مايكفيش الشركة؟",
       "version": 1,
