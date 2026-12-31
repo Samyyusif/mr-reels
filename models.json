@@ -4,7 +4,7 @@
     {
       "id": "rag-types",
       "title": "ليه الـ RAG بقى 16 نوع؟",
-      "version": 2,
+      "version": 3,
       "category": "ذكاء اصطناعي",
       "tags": [
         "RAG",
@@ -135,12 +135,12 @@
         }
       ],
       "timeline": false,
-      "strip": 2
+      "strip": 3
     },
     {
       "id": "khufu-boat",
       "title": "إزاي مركب خوفو اتنقلت من غير ما تميل؟",
-      "version": 2,
+      "version": 3,
       "category": "إنشاءات",
       "tags": [
         "مركب",
@@ -221,12 +221,12 @@
         }
       ],
       "timeline": true,
-      "strip": 2
+      "strip": 3
     },
     {
       "id": "context-window",
       "title": "ليه الـ AI بينسى كلامك؟",
-      "version": 3,
+      "version": 4,
       "category": "ذكاء اصطناعي",
       "tags": [
         "context window",
@@ -315,12 +315,12 @@
         }
       ],
       "timeline": false,
-      "strip": 3
+      "strip": 4
     },
     {
       "id": "company-ai",
       "title": "ليه الشات لوحده مايكفيش الشركة؟",
-      "version": 2,
+      "version": 3,
       "category": "ذكاء اصطناعي",
       "tags": [
         "شات",
@@ -377,12 +377,12 @@
         }
       ],
       "timeline": false,
-      "strip": 2
+      "strip": 3
     },
     {
       "id": "car-engine",
       "title": "إزاي البنزين بيحرك العربية؟",
-      "version": 5,
+      "version": 6,
       "category": "محركات",
       "tags": [
         "موتور",
@@ -478,7 +478,7 @@
         }
       ],
       "timeline": false,
-      "strip": 5
+      "strip": 6
     }
   ]
 }
