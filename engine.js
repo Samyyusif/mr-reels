@@ -1,7 +1,7 @@
 // Hologram reel engine. Models live in models/<id>/scene.js and receive everything through ctx.
 import { THREE, GLTFLoader, OrbitControls } from './vendor.js';
 
-export const ENGINE_VERSION = 16;
+export const ENGINE_VERSION = 17;
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches, V3 = THREE.Vector3, Q = THREE.Quaternion, M4 = THREE.Matrix4;
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
@@ -472,7 +472,7 @@ function update(dt) {
       if (!p.held && !p.moved) { const e = current.apart === 1 ? current.off[p.name] : current.apart ? null : s.explode?.[p.name]; tmp.copy(p.home); if (e) tmp.add(tmpV(e)); p.pivot.position.lerp(tmp, ease); p.pivot.quaternion.slerp(IDQ, ease); p.pivot.scale.lerp(one, ease); }
     }
   }
-  updateHands(dt); updateBoard(dt); updateScript(); runSurfaces(); document.body.classList.toggle('writing', !renderer.xr.isPresenting && !!surfaceNow()); stage.updateMatrixWorld(true); shared.uStageInv.value.copy(free.matrixWorld).invert();
+  updateHands(dt); updateBoard(dt); updateScript(); updateFrame(); runSurfaces(); document.body.classList.toggle('writing', !renderer.xr.isPresenting && !!surfaceNow()); stage.updateMatrixWorld(true); shared.uStageInv.value.copy(free.matrixWorld).invert();
   for (const { d, sp } of labels) {
     const p = current.ctx.parts[d.part]; sp.setText(typeof d.text === 'function' ? d.text(current.ctx) : d.text); sp.visible = cut > current.height;
     if (p) { p.local.getCenter(sp.position); sp.position.y = p.local.max.y; p.pivot.localToWorld(sp.position); stage.worldToLocal(sp.position); sp.position.y += 0.03; } else { stage.worldToLocal(free.localToWorld(sp.position.set(0, current.height, 0))); sp.position.y += 0.05; }
@@ -675,25 +675,75 @@ function sheet(W, H, field) {
 }
 /* What only the user sees. The headset records one eye (the left one unless its camera settings say otherwise), and every frame is drawn
    once per eye. three.js gives the left eye layer 1 and the right eye layer 2, so a mesh on the layer of the other eye never reaches the video. */
-const cam = { script: true, board: true, left: true }; try { Object.assign(cam, JSON.parse(localStorage.getItem('cam') || '{}')); } catch {}
+const cam = { script: true, follow: true, board: true, left: true, frame: 'tall', tall: [35, 35, 20], wide: [20, 20, 35] }; try { Object.assign(cam, JSON.parse(localStorage.getItem('cam') || '{}')); } catch {}
 function setCam(k, on) { cam[k] = on; try { localStorage.setItem('cam', JSON.stringify(cam)); } catch {} }
-const SW = 1400, SH = 500, SX = 0.46 / SW, off = new THREE.Vector3(...(cam.off || [0, -0.075, 0.2])), dirU = new THREE.Vector3(), toS = new THREE.Vector3(), unseen = () => cam.left ? 2 : 1;
+/** With the eyes, then below the model, then off. */
+function nextScript() { if (!cam.script) { setCam('script', true); setCam('follow', true); } else if (cam.follow) setCam('follow', false); else setCam('script', false); }
+const SW = 1400, SH = 500, SX = 0.46 / SW, off = new THREE.Vector3(...(cam.off || [0, -0.075, 0.2])), dirU = new THREE.Vector3(), toS = new THREE.Vector3(), unseen = () => cam.left ? 2 : 1,
+  AWAY = 0.7, eyeOff = new THREE.Vector2(...(cam.eyeOff || [0, -0.145])), gaze = new THREE.Quaternion(); // with the eyes: metres right and up of the middle of the view, AWAY from the eye
 const script = (() => { const cv = document.createElement('canvas'); cv.width = SW; cv.height = SH; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(SW * SX, SH * SX), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); m.renderOrder = 20; m.visible = false; m.frustumCulled = false; scene.add(m); return { m, t, g: cv.getContext('2d'), key: '' }; })();
 // A step's full narration is `read`; without it the short `say` is shown.
 function updateScript() {
-  const m = script.m, d = current?.def, i = current?.ctx.step ?? -1, st = d?.steps[Math.max(0, i)], text = st?.read || st?.say; m.visible = cam.script && renderer.xr.isPresenting && !!text; if (!m.visible) { script.key = ''; return; }
-  const key = current.entry.id + i, g = script.g; if (key !== script.key) {
+  const m = script.m, d = current?.def, i = current?.ctx.step ?? -1, st = d?.steps[Math.max(0, i)], text = st?.read || st?.say; m.visible = cam.script && !(tune && frame.ruler.visible) && renderer.xr.isPresenting && !!text; if (!m.visible) { script.key = ''; return; }
+  const key = current.entry.id + i + cam.follow, g = script.g; if (key !== script.key) {
     script.key = key; let size = 62, l; do { size -= 2; pen(g, size, '#fff', 500); l = wrap(g, text, SW - 100); } while (l.length * size * 1.5 > SH - 90 && size > 34);
-    const lh = size * 1.5, H = l.length * lh + 86; g.clearRect(0, 0, SW, SH); g.fillStyle = 'rgba(2,14,30,.88)'; g.beginPath(); g.roundRect(0, 0, SW, H, 36); g.fill();
+    const lh = size * 1.5, H = l.length * lh + 86; g.clearRect(0, 0, SW, SH); g.fillStyle = `rgba(2,14,30,${cam.follow ? .62 : .88})`; g.beginPath(); g.roundRect(0, 0, SW, H, 36); g.fill();
     pen(g, size, '#fff', 500); g.textAlign = 'right'; l.forEach((x, k) => g.fillText(x, SW - 50, 28 + (k + 0.5) * lh)); pen(g, 30, C.edge, 500); g.textAlign = 'left'; g.fillText(i < 0 ? 'اقرص باليمين عشان تبدأ' : `${i + 1} من ${d.steps.length}`, 50, H - 32); script.t.needsUpdate = true;
   }
+  m.layers.set(unseen());
+  // with the eyes: fixed in the view of the eye that is not recorded, so that looking down at the text cannot tilt the picture
+  if (cam.follow) { const x = renderer.xr.getCamera(), e = x.cameras?.[unseen() - 1] || x; gaze.copy(e.quaternion); m.scale.setScalar(AWAY); m.quaternion.copy(gaze); m.position.set(eyeOff.x, eyeOff.y, -AWAY).applyQuaternion(gaze).add(e.position); return; }
+  m.scale.setScalar(1);
   // below the model, between it and the user, wherever the user stands; off = sideways, up, towards the user
-  m.layers.set(unseen()); stage.getWorldPosition(toS); dirU.copy(eyeAt).sub(toS).setY(0); if (dirU.lengthSq() < 1e-4) dirU.set(0, 0, 1); dirU.normalize(); m.position.set(toS.x + dirU.z * off.x + dirU.x * off.z, toS.y + off.y, toS.z - dirU.x * off.x + dirU.z * off.z); m.lookAt(eyeAt);
+  stage.getWorldPosition(toS); dirU.copy(eyeAt).sub(toS).setY(0); if (dirU.lengthSq() < 1e-4) dirU.set(0, 0, 1); dirU.normalize(); m.position.set(toS.x + dirU.z * off.x + dirU.x * off.z, toS.y + off.y, toS.z - dirU.x * off.x + dirU.z * off.z); m.lookAt(eyeAt);
 }
 /** Is a hand touching the script? Only from close by, so that pinches in the air still change the step. */
-function onScript(p) { if (!script.m.visible) return false; script.m.updateWorldMatrix(true, false); const q = script.m.worldToLocal(p.clone()); return Math.abs(q.z) < 0.045 && Math.abs(q.x) < SW * SX / 2 && Math.abs(q.y) < SH * SX / 2; }
-function dragScript(d) { off.set(d.x * dirU.z - d.z * dirU.x, d.y, d.x * dirU.x + d.z * dirU.z).add(script.o0); }
+function onScript(p) { if (!script.m.visible || cam.follow) return false; script.m.updateWorldMatrix(true, false); const q = script.m.worldToLocal(p.clone()); return Math.abs(q.z) < 0.045 && Math.abs(q.x) < SW * SX / 2 && Math.abs(q.y) < SH * SX / 2; }
+function dragScript(d) {
+  off.set(d.x * dirU.z - d.z * dirU.x, d.y, d.x * dirU.x + d.z * dirU.z).add(script.o0);
+}
+/* The edges of the recording, in degrees from the middle of the view: up, down, sideways. The headset publishes no such numbers, so the
+   first ones are a careful guess and the user sets the real ones: a ruler that is recorded once shows where the video was cut.
+   The frame belongs to the recorded eye and is drawn, at the model's distance, only for the other one. */
+let tune = false; const TAN = d => Math.tan(d * Math.PI / 180), edges = () => cam[cam.frame || 'tall'], frameAt = new THREE.Vector3(), corner = new THREE.Vector3(), inv = new THREE.Matrix4();
+const frame = (() => {
+  const g = new THREE.Group(), line = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, toneMapped: false }), geo = new THREE.PlaneGeometry(1, 1);
+  const bars = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(geo, line); m.renderOrder = 21; m.frustumCulled = false; g.add(m); return m; });
+  const cv = document.createElement('canvas'), N = 2048, W = 2 * TAN(56), px = d => N / 2 * (1 + TAN(d) / TAN(56)); cv.width = cv.height = N; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const ruler = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); ruler.renderOrder = 19; ruler.frustumCulled = false; g.add(ruler); g.visible = false; g.frustumCulled = false; scene.add(g);
+  return { g, line, bars, ruler, key: '', out: false, draw() {
+    const c = cv.getContext('2d'); c.clearRect(0, 0, N, N); c.textAlign = 'center';
+    for (let d = 10; d <= 55; d += 2.5) { const big = d % 5 === 0, col = d % 10 ? '#ef9f27' : '#ffffff', a = px(d), b = N - a, L = big ? 150 : 70; c.strokeStyle = c.fillStyle = col; c.lineWidth = big ? 5 : 3; c.beginPath();
+      for (const y of [a, b]) { c.moveTo(N / 2 - L, y); c.lineTo(N / 2 + L, y); } for (const x of [a, b]) { c.moveTo(x, N / 2 - L); c.lineTo(x, N / 2 + L); } c.stroke();
+      if (big) { pen(c, 44, col, 700); c.textAlign = 'center'; for (const y of [a, b]) for (const x of [-190, 190]) c.fillText(String(d), N / 2 + x, y); for (const x of [a, b]) for (const y of [-190, 190]) c.fillText(String(d), x, N / 2 + y); } }
+    pen(c, 44, '#fff', 600); c.textAlign = 'center'; ['سجّل 5 ثواني', 'وشوف آخر رقم', 'باين في الفيديو'].forEach((x, i) => c.fillText(x, N / 2, N / 2 - 60 + i * 60)); t.needsUpdate = true;
+  } };
+})();
+function updateFrame() {
+  const f = frame, g = f.g; g.visible = renderer.xr.isPresenting && !!(cam.frame || tune); if (!g.visible) return;
+  const x = renderer.xr.getCamera(), e = x.cameras?.[cam.left ? 0 : 1] || x, [up, down, side] = edges().map(TAN), key = [up, down, side, tune, cam.left].join();
+  frameAt.set(0, current ? current.height / 2 : 0.15, 0); free.localToWorld(frameAt); inv.compose(e.position, e.quaternion, one1).invert(); corner.copy(frameAt).applyMatrix4(inv);
+  g.position.copy(e.position); g.quaternion.copy(e.quaternion); g.scale.setScalar(Math.max(0.35, Math.min(1.5, -corner.z)));
+  if (key !== f.key) {
+    if (tune && !f.drawn) { f.drawn = true; f.draw(); } f.key = key; f.ruler.visible = tune; f.ruler.position.z = -1; f.ruler.layers.set(0);
+    const w = side * 2, h = up + down, my = (up - down) / 2, k = Math.min(w, h) * 0.13, T = 0.006, t = 0.002, put = (m, X, Y, a, b) => { m.position.set(X, Y, -1); m.scale.set(a, b, 1); m.layers.set(tune ? 0 : unseen()); };
+    [[0, up, w, t], [0, -down, w, t], [side, my, t, h], [-side, my, t, h]].forEach((a, i) => put(f.bars[i], ...a)); let i = 4;
+    for (const X of [-side, side]) for (const Y of [up, -down]) { put(f.bars[i++], X - Math.sign(X) * k / 2, Y, k, T); put(f.bars[i++], X, Y - Math.sign(Y) * k / 2, T, k); }
+  }
+  // the ruler makes way for the panel that sets it, and the text shows there again
+  if (tune) { board.getWorldPosition(corner).applyMatrix4(inv); f.ruler.visible = !(board.visible && corner.z < 0 && Math.hypot(corner.x, corner.y) < 0.6 * -corner.z); }
+  // red when the hologram itself reaches outside
+  if ((f.n = (f.n || 0) + 1) % 8) return; let out = false; if (current && current.ctx.step >= 0 && !tune) for (const p of Object.values(current.ctx.parts)) {
+    if (out) break; if (!p.pivot.visible || p.object.userData.ignoreSize || p.local.isEmpty()) continue; p.pivot.updateWorldMatrix(true, false);
+    for (let i = 0; i < 8 && !out; i++) { corner.set(i & 1 ? p.local.max.x : p.local.min.x, i & 2 ? p.local.max.y : p.local.min.y, i & 4 ? p.local.max.z : p.local.min.z).applyMatrix4(p.pivot.matrixWorld).applyMatrix4(inv); const z = -corner.z; out = z < 0.05 || Math.abs(corner.x) > side * z || corner.y > up * z || corner.y < -down * z; }
+  }
+  if (out !== f.out) { f.out = out; f.line.color.set(out ? '#ff5a4f' : '#ffffff'); }
+}
+const one1 = new THREE.Vector3(1, 1, 1);
+function nextFrame() { setCam('frame', cam.frame === 'tall' ? 'wide' : cam.frame === 'wide' ? false : 'tall'); if (!cam.frame) tune = false; }
+function liftText(d) { eyeOff.y = Math.max(-0.3, Math.min(0.25, eyeOff.y + d)); setCam('eyeOff', eyeOff.toArray().map(x => +x.toFixed(3))); }
+function setEdge(i, d) { const a = [...edges()]; a[i] = Math.max(10, Math.min(55, a[i] + d)); setCam(cam.frame, a); }
 let main = null, mainKey = '', hidden = false,  lastUI = -1; const knob = sheet(170, 170);
 const lightAt = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: C.edge, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })); lightAt.renderOrder = 8; lightAt.visible = false; board.add(lightAt);
 const pen = (g, size, color, weight = 500) => { g.font = `${weight} ${size}px Alexandria,system-ui,Tahoma,sans-serif`; g.fillStyle = color; g.direction = 'rtl'; g.textBaseline = 'middle'; };
@@ -704,15 +754,18 @@ function litButton(q, x, y, w, h, text, act, rgb = '55,138,221') {
   g.fillStyle = `rgb(${rgb})`; g.fillRect(x + 14, y + h - 5, w - 28, 5); let z = 41; do pen(g, --z, '#fff', 600); while (g.measureText(text).width > w - 44 && z > 26); g.textAlign = 'center'; g.fillText(text, x + w / 2, y + h / 2); q.buttons.push({ x, y, w, h, act });
 }
 function wrap(g, text, max) { const out = ['']; for (const w of text.split(' ')) { const t = out.at(-1) ? out.at(-1) + ' ' + w : w; if (g.measureText(t).width > max && out.at(-1)) out.push(w); else out[out.length - 1] = t; } return out; }
-const FOOTER = 118 + 20 + 94 + 16 + 94 + 16 + 94 + 40, extra = () => current.def.actions ? 114 : 0;
+const FOOTER = 118 + 20 + 94 + 16 + 94 + 16 + 94 + 40, extra = () => (current.def.actions ? 114 : 0) + 110 + (tune ? 440 : 0);
 function footer(q, y, open) {
-  const w = PX / 2 - 50, L = 40, Rr = PX / 2 + 10, more = actionsNow(); more.forEach((a, i) => { const k = (PX - 80 - 20 * (more.length - 1)) / more.length; litButton(q, PX - 40 - k - i * (k + 20), y, k, 98, a.text, a.act, '181,212,244'); }); y += extra(); litButton(q, L, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
+  const w = PX / 2 - 50, L = 40, Rr = PX / 2 + 10, more = actionsNow(); more.forEach((a, i) => { const k = (PX - 80 - 20 * (more.length - 1)) / more.length; litButton(q, PX - 40 - k - i * (k + 20), y, k, 98, a.text, a.act, '181,212,244'); }); y += current.def.actions ? 114 : 0; litButton(q, L, y, PX - 80, 118, open ? 'جمّع الموديل' : 'فك الموديل', toggleApart, '239,159,39'); y += 138;
   litButton(q, Rr, y, w, 94, bedOn ? 'اقفل صوت الخلفية' : 'شغّل صوت الخلفية', () => setBed(!bedOn)); litButton(q, L, y, w, 94, glove ? 'إيدي عادية' : 'إيدي هولوجرام', () => setGlove(!glove)); y += 110;
   litButton(q, Rr, y, w, 94, 'رجوع للموقع', leave); litButton(q, L, y, w, 94, 'إخفاء اللوحة', () => showBoard(false)); y += 110;
-  const k = (PX - 120) / 3; litButton(q, PX - 40 - k, y, k, 94, cam.script ? 'السكريبت: شغال' : 'السكريبت: مقفول', () => setCam('script', !cam.script)); litButton(q, 60 + k, y, k, 94, cam.board ? 'اللوحة: بتتسجل' : 'اللوحة: مش بتتسجل', () => setCam('board', !cam.board)); litButton(q, 40, y, k, 94, cam.left ? 'التسجيل: عين شمال' : 'التسجيل: عين يمين', () => setCam('left', !cam.left)); q.redraw();
+  const k = (PX - 120) / 3; litButton(q, PX - 40 - k, y, k, 94, !cam.script ? 'السكريبت: مقفول' : cam.follow ? 'السكريبت: مع نظرك' : 'السكريبت: تحت الموديل', nextScript); litButton(q, 60 + k, y, k, 94, cam.board ? 'اللوحة: بتتسجل' : 'اللوحة: مش بتتسجل', () => setCam('board', !cam.board)); litButton(q, 40, y, k, 94, cam.left ? 'التسجيل: عين شمال' : 'التسجيل: عين يمين', () => setCam('left', !cam.left)); y += 110;
+  litButton(q, Rr, y, w, 94, cam.frame === 'tall' ? 'الكادر: طولي' : cam.frame === 'wide' ? 'الكادر: عرضي' : 'الكادر: مقفول', nextFrame); litButton(q, L, y, w, 94, tune ? 'خلصت المعايرة' : 'معايرة الكادر', () => { tune = !tune; if (tune && !cam.frame) setCam('frame', 'tall'); }, tune ? '93,202,165' : '55,138,221');
+  if (tune) ['حد فوق', 'حد تحت', 'حد الجنب', 'ارتفاع النص'].forEach((n, i) => { y += 110; litButton(q, PX - 40 - 200, y, 200, 94, '+', () => i < 3 ? setEdge(i, 2.5) : liftText(0.02)); litButton(q, 40, y, 200, 94, '−', () => i < 3 ? setEdge(i, -2.5) : liftText(-0.02)); pen(q.g, 44, '#fff', 600); q.g.textAlign = 'center'; q.g.fillText(i < 3 ? `${n}: ${edges()[i]}` : n, PX / 2, y + 47); });
+  q.redraw();
 }
 function drawBoard() {
-  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name, glove, bedOn, ...Object.values(cam), actionsNow().map(a => a.text)].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
+  if (!current) return; const { def, ctx, entry } = current, open = isApart(), info = infoNow(), key = [entry.id, ctx.step, open, info?.name, glove, bedOn, tune, ...Object.values(cam), actionsNow().map(a => a.text)].join(); if (key === mainKey) return; mainKey = key; if (def.info) return drawInfoBoard(info, open);
   const n = def.steps.length, ROW = 106, TOP = 104, H = TOP + n * ROW + 24 + FOOTER + extra();
   if (!main || main.H !== H) { main?.free(); main = sheet(PX, H, true); }
   const q = main, g = q.g; q.buttons = []; backing(q); pen(g, 38, '#93b4d4'); g.textAlign = 'right'; g.fillText(ctx.step < 0 ? 'اختار مرحلة عشان تبدأ' : 'المراحل', PX - 40, 58);
@@ -825,7 +878,7 @@ $('enter').disabled = $('enter').hidden = !ok || !library.length; $('noxr').hidd
 window.__mr = {
   goto, next, prev, loadModel, enter, stage, free, seek, get selected() { return selected; }, inputs, dimMat, renderer, startLoop: () => renderer.setAnimationLoop(loop),
   get current() { return current; }, get library() { return library; }, get shown() { return shown.map(m => m.id); }, get cut() { return cut; },
-  cam, setCam, script, off, eyeAt, onScript, strip, look, draw, eye, route, toggleApart, toScreen(v) { const keep = camera.position.clone(); swayed(); camera.updateMatrixWorld(); v.project(camera); camera.position.copy(keep); camera.lookAt(orbit.target); camera.updateMatrixWorld(); const b = view.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, board, get main() { return main; }, knob, plateMat, gloves, cue, get sound() { return { audio, bus, bed }; }, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
+  cam, setCam, nextScript, script, off, eyeOff, edgeBox: frame, nextFrame, setEdge, get tune() { return tune; }, set tune(v) { tune = v; }, eyeAt, onScript, strip, look, draw, eye, route, toggleApart, toScreen(v) { const keep = camera.position.clone(); swayed(); camera.updateMatrixWorld(); v.project(camera); camera.position.copy(keep); camera.lookAt(orbit.target); camera.updateMatrixWorld(); const b = view.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, board, get main() { return main; }, knob, plateMat, gloves, cue, get sound() { return { audio, bus, bed }; }, setBed, get bed() { return !!bed; }, get audio() { return audio; }, setGlove, get glove() { return glove; }, get panelHidden() { return hidden; }, get apart() { return isApart(); },
   frame(seconds = 0) { resize(); for (let t = 0; t < seconds; t += 1 / 30) { look(1 / 30); update(1 / 30); } orbit.update(); return draw(); },
 };
 window.__ready = true;
