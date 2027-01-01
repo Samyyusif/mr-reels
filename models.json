@@ -225,8 +225,8 @@
     },
     {
       "id": "context-window",
-      "title": "ليه الـ AI بينسى كلامك؟",
-      "version": 4,
+      "title": "إزاي الذكاء الصناعي بيفهم الكلام؟",
+      "version": 5,
       "category": "ذكاء اصطناعي",
       "tags": [
         "context window",
@@ -251,13 +251,22 @@
         "lost in the middle",
         "شات",
         "AI",
-        "كريم",
         "سياق",
         "مشكلة وحل",
         "key value",
-        "query"
+        "query",
+        "embedding",
+        "أرقام",
+        "فهم",
+        "الذكاء الصناعي",
+        "خريطة المعاني"
       ],
       "sources": [
+        {
+          "title": "Embeddings، كورس Google",
+          "url": "https://developers.google.com/machine-learning/crash-course/embeddings",
+          "used": "ليه الشبكة محتاجة أرقام، وإزاي الـ Embedding بيقرّب المعاني المتشابهة"
+        },
         {
           "title": "The Llama 3 Herd of Models",
           "url": "https://arxiv.org/abs/2407.21783",
@@ -312,10 +321,15 @@
           "title": "Prompt caching، توثيق Claude",
           "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching",
           "used": "إعادة استخدام أول الكلام لو ماتغيرش"
+        },
+        {
+          "title": "The Debate Over Understanding in AI's LLMs",
+          "url": "https://arxiv.org/abs/2210.13966",
+          "used": "الباحثين مختلفين: الموديلات دي بتفهم ولا لأ"
         }
       ],
       "timeline": false,
-      "strip": 4
+      "strip": 5
     },
     {
       "id": "company-ai",
